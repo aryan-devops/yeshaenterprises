@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import LucideIcon from './LucideIcon'
 import SpecIconPicker from './SpecIconPicker'
+import { VALID_SPEC_ICON_NAMES } from '../utils/specIcons'
 import { getBlogProductTagIds, slugifyProductName } from '../utils/productTags'
 import { getDefaultProductHighlights, getProductHighlights } from '../utils/productHighlights'
 
@@ -426,6 +427,50 @@ function ProductManager({ products, productHighlights = {}, setProductHighlights
     ].filter(Boolean).join('\n')
   }
 
+  const handleAiEditSpecs = async () => {
+    if (!formData.description?.trim() && !formData.name?.trim()) {
+      alert('Please enter a Product Name or Description first so AI can extract Technical Specifications.')
+      return
+    }
+    setAiEditing('specs')
+    try {
+      const allowedIconsList = Array.from(VALID_SPEC_ICON_NAMES).join(', ')
+      const existingSpecs = (formData.specifications || [])
+        .filter((s) => s.label || s.value)
+        .map((s) => `${s.label}: ${s.value}`)
+        .join('\n')
+
+      const raw = await callGroqAi({
+        systemPrompt: `You extract and generate structured Technical Specifications for Yesha Enterprises (aquaculture, fish farming, water testing, and farm equipment supplier in India).
+Read the product name, category, price range, and especially the product description carefully, and extract concrete technical specification pairs (for example: Brand, Capacity, Testing Method, Includes, Application, Thickness, Power, Material, Dimensions, Warranty).
+Return ONLY a JSON object: { "specifications": [ { "icon": "IconName", "label": "Short Label", "value": "Concise Value" } ] } with 4 to 7 clear items.
+For "icon", choose ONLY from this exact list: ${allowedIconsList}.`,
+        userPrompt: `${buildProductContext()}${existingSpecs ? `\nExisting Specifications (refine or replace with accurate details from description):\n${existingSpecs}` : ''}`,
+        jsonMode: true,
+        temperature: 0.4,
+      })
+
+      const cleaned = raw.replace(/```json|```/g, '').trim()
+      const parsed = JSON.parse(cleaned)
+      if (Array.isArray(parsed.specifications) && parsed.specifications.length > 0) {
+        const sanitized = parsed.specifications
+          .filter((s) => s && (s.label || s.value))
+          .map((s) => ({
+            icon: VALID_SPEC_ICON_NAMES.has(s.icon) ? s.icon : 'Settings',
+            label: String(s.label || '').trim(),
+            value: String(s.value || '').trim(),
+          }))
+        if (sanitized.length > 0) {
+          setFormData((prev) => ({ ...prev, specifications: sanitized }))
+        }
+      }
+    } catch (err) {
+      alert('AI Specifications Error: ' + err.message)
+    } finally {
+      setAiEditing(null)
+    }
+  }
+
   const handleAiEditHighlights = async () => {
     if (!formData.name?.trim()) {
       alert('Please enter a Product Name first.')
@@ -712,20 +757,77 @@ function ProductManager({ products, productHighlights = {}, setProductHighlights
                 </select>
               </div>
 
+              <div style={{ width: '100%' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <label style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase' }}>Description</label>
+                  <button
+                    type="button"
+                    onClick={handleAiEditDescription}
+                    disabled={!!aiEditing}
+                    style={{
+                      background: 'linear-gradient(135deg, #f0f9ff 0%, #fae8ff 100%)',
+                      border: '1px solid #c084fc',
+                      color: '#9333ea',
+                      padding: '5px 12px',
+                      borderRadius: 100,
+                      fontWeight: 700,
+                      fontSize: '0.75rem',
+                      cursor: aiEditing ? 'wait' : 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 5,
+                    }}
+                  >
+                    <LucideIcon name={aiEditing === 'description' ? 'Loader' : 'Sparkles'} size={13} className={aiEditing === 'description' ? 'animate-spin' : ''} />
+                    {aiEditing === 'description' ? 'Editing...' : 'AI Edit'}
+                  </button>
+                </div>
+                <textarea
+                  value={formData.description}
+                  onChange={e => setFormData({ ...formData, description: e.target.value })}
+                  rows={3}
+                  placeholder="Enter product description (used by AI to generate Technical Specifications & Highlights)..."
+                  style={{ width: '100%', padding: '16px', borderRadius: 24, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-primary)', fontFamily: 'inherit' }}
+                />
+              </div>
+
               {/* Technical Specifications Editor */}
               <div style={{ width: '100%', borderTop: '1px solid var(--border)', paddingTop: 20 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
                   <div>
                     <label style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', display: 'block' }}>Technical Specifications</label>
-                    <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>Pick an icon and customize each specification label and value.</span>
+                    <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>Pick an icon, edit manually, or generate from your product description with AI.</span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => addSpec()}
-                    style={{ background: 'rgba(var(--primary-rgb), 0.1)', border: '1px solid rgba(var(--primary-rgb), 0.25)', color: 'var(--primary)', padding: '6px 12px', borderRadius: 100, fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}
-                  >
-                    <LucideIcon name="Plus" size={14} /> Add Spec
-                  </button>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={handleAiEditSpecs}
+                      disabled={!!aiEditing}
+                      style={{
+                        background: 'linear-gradient(135deg, #f0f9ff 0%, #fae8ff 100%)',
+                        border: '1px solid #c084fc',
+                        color: '#9333ea',
+                        padding: '6px 12px',
+                        borderRadius: 100,
+                        fontWeight: 700,
+                        fontSize: '0.76rem',
+                        cursor: aiEditing ? 'wait' : 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 5,
+                      }}
+                    >
+                      <LucideIcon name={aiEditing === 'specs' ? 'Loader' : 'Sparkles'} size={13} className={aiEditing === 'specs' ? 'animate-spin' : ''} />
+                      {aiEditing === 'specs' ? 'Generating...' : 'AI Fill from Description'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => addSpec()}
+                      style={{ background: 'rgba(var(--primary-rgb), 0.1)', border: '1px solid rgba(var(--primary-rgb), 0.25)', color: 'var(--primary)', padding: '6px 12px', borderRadius: 100, fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}
+                    >
+                      <LucideIcon name="Plus" size={14} /> Add Spec
+                    </button>
+                  </div>
                 </div>
 
                 {/* Quick Preset Chips */}
@@ -902,38 +1004,6 @@ function ProductManager({ products, productHighlights = {}, setProductHighlights
                 </div>
               </div>
 
-              <div style={{ width: '100%' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase' }}>Description</label>
-                  <button
-                    type="button"
-                    onClick={handleAiEditDescription}
-                    disabled={!!aiEditing}
-                    style={{
-                      background: 'linear-gradient(135deg, #f0f9ff 0%, #fae8ff 100%)',
-                      border: '1px solid #c084fc',
-                      color: '#9333ea',
-                      padding: '5px 12px',
-                      borderRadius: 100,
-                      fontWeight: 700,
-                      fontSize: '0.75rem',
-                      cursor: aiEditing ? 'wait' : 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 5,
-                    }}
-                  >
-                    <LucideIcon name={aiEditing === 'description' ? 'Loader' : 'Sparkles'} size={13} className={aiEditing === 'description' ? 'animate-spin' : ''} />
-                    {aiEditing === 'description' ? 'Editing...' : 'AI Edit'}
-                  </button>
-                </div>
-                <textarea
-                  value={formData.description}
-                  onChange={e => setFormData({ ...formData, description: e.target.value })}
-                  rows={3}
-                  style={{ width: '100%', padding: '16px', borderRadius: 24, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-primary)', fontFamily: 'inherit' }}
-                />
-              </div>
               <button type="submit" className="hero-btn" style={{ background: 'var(--primary)', color: 'white', width: '100%', padding: 18, margin: 0, boxShadow: '0 8px 16px rgba(var(--primary-rgb), 0.2)' }} disabled={uploading}>
                 <LucideIcon name="Save" size={18} />
                 Save Product Details
