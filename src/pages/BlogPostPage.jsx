@@ -1,7 +1,11 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import SEO from '../components/SEO'
 import LucideIcon from '../components/LucideIcon'
+import BlogTranslateDropdown from '../components/BlogTranslateDropdown'
+import useBlogLanguage from '../hooks/useBlogLanguage'
+import { DEFAULT_LANGUAGE, isRtlLanguage } from '../utils/languages'
+import { translateBlogPost } from '../utils/translateService'
 
 function getBlogFAQs(blog) {
   const title = blog.title?.toLowerCase() || ''
@@ -72,7 +76,56 @@ export default function BlogPostPage({ blogs, contact = {} }) {
   const navigate = useNavigate()
   const blog = blogs.find(b => b.slug === slug)
 
+  const [language, setLanguage] = useBlogLanguage()
+  const [translatedData, setTranslatedData] = useState(null)
+  const [isTranslating, setIsTranslating] = useState(false)
+  const [translateError, setTranslateError] = useState(false)
+  const [retryTick, setRetryTick] = useState(0)
+
+  const baseFaqs = useMemo(() => {
+    if (!blog) return []
+    return blog.faqs && blog.faqs.length > 0 ? blog.faqs : getBlogFAQs(blog)
+  }, [blog])
+
   useEffect(() => { window.scrollTo(0, 0) }, [slug])
+
+  useEffect(() => {
+    if (!blog || language === DEFAULT_LANGUAGE) return
+
+    const controller = new AbortController()
+    let active = true
+
+    Promise.resolve().then(() => {
+      if (!active) return
+      setIsTranslating(true)
+      setTranslateError(false)
+    })
+
+    translateBlogPost(blog, baseFaqs, language, controller.signal)
+      .then((result) => {
+        if (!active) return
+        setTranslatedData({ slug: blog.slug, lang: language, ...result })
+        setIsTranslating(false)
+      })
+      .catch((err) => {
+        if (!active || err.name === 'AbortError') return
+        setTranslateError(true)
+        setIsTranslating(false)
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [blog, baseFaqs, language, retryTick])
+
+  const handleLanguageChange = (nextLang) => {
+    setTranslateError(false)
+    if (nextLang === DEFAULT_LANGUAGE) {
+      setIsTranslating(false)
+    }
+    setLanguage(nextLang)
+  }
 
   if (!blog) {
     return (
@@ -86,7 +139,23 @@ export default function BlogPostPage({ blogs, contact = {} }) {
     )
   }
 
-  const faqs = (blog.faqs && blog.faqs.length > 0) ? blog.faqs : getBlogFAQs(blog)
+  const faqs = baseFaqs
+  const activeTranslation =
+    language !== DEFAULT_LANGUAGE &&
+    translatedData?.slug === blog.slug &&
+    translatedData?.lang === language
+      ? translatedData
+      : null
+
+  const displayTitle = activeTranslation ? activeTranslation.title : blog.title
+  const displayContent = activeTranslation ? activeTranslation.content : blog.content
+  const displayKeywords = activeTranslation
+    ? activeTranslation.keywords
+    : blog.keywords
+      ? blog.keywords.split(',').slice(0, 10).map(t => t.trim()).filter(Boolean)
+      : []
+  const displayFaqs = activeTranslation ? activeTranslation.faqs : faqs
+  const isRtl = Boolean(activeTranslation) && isRtlLanguage(language)
 
   const canonicalUrl = `https://www.yeshaenterprises.in/blog/${blog.slug}`
 
@@ -184,8 +253,8 @@ export default function BlogPostPage({ blogs, contact = {} }) {
                 {new Date(blog.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
               </span>
             </div>
-            <h1 style={{ color: 'var(--text-primary)', fontSize: 'clamp(1.8rem, 4vw, 3.5rem)', fontWeight: 800, lineHeight: 1.15, maxWidth: 860, margin: 0 }}>
-              {blog.title}
+            <h1 dir={isRtl ? 'rtl' : 'ltr'} style={{ color: 'var(--text-primary)', fontSize: 'clamp(1.8rem, 4vw, 3.5rem)', fontWeight: 800, lineHeight: 1.15, maxWidth: 860, margin: 0 }}>
+              {displayTitle}
             </h1>
           </div>
         </header>
@@ -197,11 +266,38 @@ export default function BlogPostPage({ blogs, contact = {} }) {
 
               {/* Article Body */}
               {/* Main Content Area */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 40 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
+                {/* Instant Blog Translator Bar */}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 12,
+                    padding: '14px 18px',
+                    borderRadius: 16,
+                    background: 'var(--surface)',
+                    border: '1px solid var(--border)',
+                  }}
+                >
+                  <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    Translate this article
+                  </span>
+                  <BlogTranslateDropdown
+                    language={language}
+                    onChange={handleLanguageChange}
+                    isTranslating={isTranslating}
+                    error={translateError}
+                    onRetry={() => setRetryTick(t => t + 1)}
+                  />
+                </div>
+
                 <div
                   className="blog-content"
+                  dir={isRtl ? 'rtl' : 'ltr'}
                   style={{ fontSize: '1.08rem', color: 'var(--text-secondary)', lineHeight: 1.9, minWidth: 0 }}
-                  dangerouslySetInnerHTML={{ __html: blog.content }}
+                  dangerouslySetInnerHTML={{ __html: displayContent }}
                 />
 
                 {/* Share Buttons */}
@@ -209,7 +305,7 @@ export default function BlogPostPage({ blogs, contact = {} }) {
                   <p style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: 16 }}>Share this article</p>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
                     <a
-                      href={`https://wa.me/?text=${encodeURIComponent('Check out this article: ' + blog.title + ' ' + window.location.href)}`}
+                      href={`https://wa.me/?text=${encodeURIComponent('Check out this article: ' + displayTitle + ' ' + window.location.href)}`}
                       target="_blank" rel="noopener noreferrer"
                       style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 20px', borderRadius: 12, background: '#25D366', color: 'white', textDecoration: 'none', fontWeight: 700, fontSize: '0.9rem' }}
                     >
@@ -281,13 +377,13 @@ export default function BlogPostPage({ blogs, contact = {} }) {
                 </div>
 
                 {/* Card 4: Tags */}
-                {blog.keywords && (
+                {displayKeywords.length > 0 && (
                   <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 20, padding: 24 }}>
                     <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: 14 }}>Article Tags</h3>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                      {blog.keywords.split(',').slice(0, 10).map((tag, i) => (
+                    <div dir={isRtl ? 'rtl' : 'ltr'} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      {displayKeywords.map((tag, i) => (
                         <span key={i} style={{ background: 'var(--bg)', border: '1px solid var(--border)', padding: '5px 12px', borderRadius: 100, fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                          {tag.trim()}
+                          {tag}
                         </span>
                       ))}
                     </div>
@@ -369,8 +465,8 @@ export default function BlogPostPage({ blogs, contact = {} }) {
             </div>
 
             {/* FAQ Cards */}
-            <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 20, padding: '0 32px' }}>
-              {faqs.map((faq, i) => (
+            <div dir={isRtl ? 'rtl' : 'ltr'} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 20, padding: '0 32px' }}>
+              {displayFaqs.map((faq, i) => (
                 <FAQItem key={i} q={faq.q} a={faq.a} index={i} />
               ))}
             </div>
