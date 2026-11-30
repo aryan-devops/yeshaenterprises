@@ -104,6 +104,7 @@ const DEFAULT_BLOGS = [
 <p>Ready to <strong>buy pond liner</strong> for your fish farm? <strong>Call us today</strong> or WhatsApp for a free quote and pond liner size calculation. Our expert team will help you choose the best and most durable pond liner for your specific needs.</p>`,
     image_url: '/blog-hdpe-pond-liner.png',
     keywords: 'hdpe pond liner, pond liner, hdpe liner, best pond liner, fish pond liners, buy pond liner, lldpe pond liner, pond liner installation, 20 x 20 pond liner, flexible pond liner, pond liner manufacturers, pond liner manufacturers in india, pond liner prices, water pond liner, bulk pond liner, irrigation pond liner, wholesale pond liners, pond liner size, largest pond liner available, deep pond liner, pond liner for fish farming, hdpe pond liner manufacturer, high quality pond liner, pond liner with drain, uv resistant pond liner, pond liner india, pond liner manufacturers in maharashtra, fish tank liner, hdpe fish pond liner, pond liner fitters near me, best fish pond liner, quality pond liner, pond liner supplier, good quality pond liner, blue liner for pond, pond liner tank, pond liner design, water feature pond liner, fish pond membrane, fish farming pond design, biofloc tanks, 1000 sq ft pond, design of ponds, cheap pond liner',
+    tagged_products: [1],
     is_published: true,
     created_at: new Date(Date.now() - 259200000).toISOString()
   }
@@ -244,6 +245,7 @@ export default function App() {
   const [brands, setBrands] = useState(DEFAULT_BRANDS)
   const [enquiries, setEnquiries] = useState([])
   const [blogs, setBlogs] = useState(DEFAULT_BLOGS)
+  const [blogProductTags, setBlogProductTags] = useState({})
   const [adminLoggedIn, setAdminLoggedIn] = useState(false)
   const [showAdmin, setShowAdmin] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -284,6 +286,7 @@ export default function App() {
         const contactInfo = settingsData.find(s => s.key === 'contact_info')
         const statsMarquee = settingsData.find(s => s.key === 'stats_marquee')
         const brandsData = settingsData.find(s => s.key === 'brands')
+        const blogTagsData = settingsData.find(s => s.key === 'blog_tagged_products')
         if (contactInfo) {
           setContact({
             ...DEFAULT_CONTACT,
@@ -294,6 +297,7 @@ export default function App() {
         }
         if (statsMarquee) setStats(statsMarquee.value)
         if (brandsData) setBrands(brandsData.value)
+        if (blogTagsData?.value) setBlogProductTags(blogTagsData.value)
       }
     } catch (error) {
       console.error('Error fetching data from Supabase:', error)
@@ -323,6 +327,7 @@ export default function App() {
     brands, setBrands,
     enquiries, setEnquiries, 
     blogs, setBlogs,
+    blogProductTags, setBlogProductTags,
     darkMode, toggleDarkMode,
     refreshData: fetchData
   }
@@ -354,8 +359,8 @@ export default function App() {
             <Route path="fish-farming-equipment" element={<ProductsPage products={products} contact={contact} />} />
             <Route path="about" element={<AboutPage contact={contact} testimonials={testimonials} brands={brands} />} />
             <Route path="contact" element={<ContactPage contact={contact} />} />
-            <Route path="blog" element={<BlogPage blogs={blogs} />} />
-            <Route path="blog/:slug" element={<BlogPostPage blogs={blogs} />} />
+            <Route path="blog" element={<BlogPage blogs={blogs} products={products} contact={contact} blogProductTags={blogProductTags} />} />
+            <Route path="blog/:slug" element={<BlogPostPage blogs={blogs} products={products} contact={contact} blogProductTags={blogProductTags} />} />
             <Route path="partner/:slug" element={<PartnerDetailPage brands={brands} />} />
             
             {/* Location Landing Pages */}

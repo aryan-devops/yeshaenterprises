@@ -3,9 +3,11 @@ import { useParams, useNavigate, Link } from 'react-router-dom'
 import SEO from '../components/SEO'
 import LucideIcon from '../components/LucideIcon'
 import BlogTranslateDropdown from '../components/BlogTranslateDropdown'
+import BlogTaggedProductCard from '../components/BlogTaggedProductCard'
 import useBlogLanguage from '../hooks/useBlogLanguage'
 import { DEFAULT_LANGUAGE, isRtlLanguage } from '../utils/languages'
 import { translateBlogPost } from '../utils/translateService'
+import { resolveTaggedProducts } from '../utils/productTags'
 
 function getBlogFAQs(blog) {
   const title = blog.title?.toLowerCase() || ''
@@ -71,7 +73,7 @@ function FAQItem({ q, a, index }) {
   )
 }
 
-export default function BlogPostPage({ blogs, contact = {} }) {
+export default function BlogPostPage({ blogs, products = [], contact = {}, blogProductTags = {} }) {
   const { slug } = useParams()
   const navigate = useNavigate()
   const blog = blogs.find(b => b.slug === slug)
@@ -86,6 +88,11 @@ export default function BlogPostPage({ blogs, contact = {} }) {
     if (!blog) return []
     return blog.faqs && blog.faqs.length > 0 ? blog.faqs : getBlogFAQs(blog)
   }, [blog])
+
+  const taggedProducts = useMemo(
+    () => resolveTaggedProducts(blog, products, blogProductTags),
+    [blog, products, blogProductTags]
+  )
 
   useEffect(() => { window.scrollTo(0, 0) }, [slug])
 
@@ -300,6 +307,36 @@ export default function BlogPostPage({ blogs, contact = {} }) {
                   dangerouslySetInnerHTML={{ __html: displayContent }}
                 />
 
+                {/* Tagged Products Small Buy Cards */}
+                {taggedProducts.length > 0 && (
+                  <div
+                    style={{
+                      padding: 20,
+                      borderRadius: 20,
+                      background: 'var(--surface-hover)',
+                      border: '1px solid var(--border)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
+                      <LucideIcon name="ShoppingBag" size={18} color="var(--primary)" />
+                      <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                        Featured Products in This Guide
+                      </h3>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
+                      {taggedProducts.map((product) => (
+                        <BlogTaggedProductCard
+                          key={product.id}
+                          product={product}
+                          contact={contact}
+                          blogTitle={blog.title}
+                          variant="card"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {/* Share Buttons */}
                 <div style={{ borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)', padding: '32px 0', marginTop: 20 }}>
                   <p style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: 16 }}>Share this article</p>
@@ -333,6 +370,29 @@ export default function BlogPostPage({ blogs, contact = {} }) {
 
               {/* Sidebar */}
               <aside className="blog-sidebar">
+
+                {/* Card 0: Tagged Products Quick Buy */}
+                {taggedProducts.length > 0 && (
+                  <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 20, padding: 20 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                      <LucideIcon name="ShoppingBag" size={17} color="var(--primary)" />
+                      <h3 style={{ fontSize: '1.02rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                        Shop Mentioned Products
+                      </h3>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                      {taggedProducts.map((product) => (
+                        <BlogTaggedProductCard
+                          key={product.id}
+                          product={product}
+                          contact={contact}
+                          blogTitle={blog.title}
+                          variant="sidebar"
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Card 1: Engage With Us */}
                 <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 20, padding: 24 }}>

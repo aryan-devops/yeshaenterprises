@@ -12,7 +12,7 @@ import AuthorizedDealers from '../components/AuthorizedDealers'
 import LucideIcon from '../components/LucideIcon'
 import useScrollReveal from '../hooks/useScrollReveal'
 
-export default function HomePage({ slides, stats, products, contact, testimonials, blogs, brands }) {
+export default function HomePage({ slides, stats, products, contact, testimonials, blogs, brands, blogProductTags }) {
   const visibleSlides = slides.filter(s => s.is_visible || s.visible)
   const reveal = useScrollReveal()
 
@@ -258,7 +258,7 @@ export default function HomePage({ slides, stats, products, contact, testimonial
       </div>
 
       <div className="reveal" ref={reveal}>
-        <RecentBlogs blogs={blogs} />
+        <RecentBlogs blogs={blogs} products={products} contact={contact} blogProductTags={blogProductTags} />
       </div>
 
       <div className="reveal" ref={reveal}>

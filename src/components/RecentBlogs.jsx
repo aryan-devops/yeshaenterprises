@@ -2,9 +2,11 @@ import React, { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import LucideIcon from './LucideIcon'
 import BlogTranslateDropdown from './BlogTranslateDropdown'
+import BlogTaggedProductCard from './BlogTaggedProductCard'
 import useTranslatedBlogCards from '../hooks/useTranslatedBlogCards'
+import { resolveTaggedProducts } from '../utils/productTags'
 
-export default function RecentBlogs({ blogs }) {
+export default function RecentBlogs({ blogs, products = [], contact = {}, blogProductTags = {} }) {
   // Only show published blogs, maximum 3
   const recentBlogs = useMemo(
     () => (blogs || []).filter(b => b.is_published).slice(0, 3),
@@ -51,9 +53,10 @@ export default function RecentBlogs({ blogs }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 30 }}>
           {recentBlogs.map((blog, idx) => {
             const display = getDisplayBlog(blog, idx)
+            const taggedProducts = resolveTaggedProducts(blog, products, blogProductTags)
             return (
-            <Link to={`/blog/${blog.slug}`} key={blog.id} style={{ textDecoration: 'none' }}>
-              <div className="premium-card" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+            <div key={blog.id} className="premium-card" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+              <Link to={`/blog/${blog.slug}`} style={{ textDecoration: 'none', display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
                 <div style={{ width: '100%', height: 200, background: 'var(--surface-hover)', overflow: 'hidden' }}>
                   {blog.image_url ? (
                     <img src={blog.image_url} alt={display.title} style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.5s ease' }} className="hover-zoom" />
@@ -63,7 +66,7 @@ export default function RecentBlogs({ blogs }) {
                     </div>
                   )}
                 </div>
-                <div dir={isRtl ? 'rtl' : 'ltr'} style={{ padding: 24, display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
+                <div dir={isRtl ? 'rtl' : 'ltr'} style={{ padding: taggedProducts.length > 0 ? '24px 24px 18px' : 24, display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
                   <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--primary)', marginBottom: 12, textTransform: 'uppercase', letterSpacing: '1px' }}>
                     {new Date(blog.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
                   </div>
@@ -77,8 +80,26 @@ export default function RecentBlogs({ blogs }) {
                     Read Article <LucideIcon name="ArrowRight" size={16} />
                   </div>
                 </div>
-              </div>
-            </Link>
+              </Link>
+
+              {taggedProducts.length > 0 && (
+                <div style={{ padding: '12px 18px 18px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--surface-hover)' }}>
+                  <div style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <LucideIcon name="Tag" size={12} color="var(--primary)" />
+                    Tagged Products
+                  </div>
+                  {taggedProducts.slice(0, 2).map((product) => (
+                    <BlogTaggedProductCard
+                      key={product.id}
+                      product={product}
+                      contact={contact}
+                      blogTitle={blog.title}
+                      variant="mini"
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
             )
           })}
         </div>

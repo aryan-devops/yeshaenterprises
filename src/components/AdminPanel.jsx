@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import LucideIcon from './LucideIcon'
+import { getBlogProductTagIds, slugifyProductName } from '../utils/productTags'
 
 const ADMIN_PASSWORD = 'yesha@2024'
 const CATEGORIES_LIST = ['Pond Liners', 'Blowers', 'Tanks', 'Generators', 'Shade Nets', 'Other']
@@ -943,19 +944,35 @@ function ContactManager({ contact, refreshData }) {
   )
 }
 
-function BlogManager({ blogs, setBlogs, refreshData, contact }) {
+function BlogManager({ blogs, setBlogs, products = [], blogProductTags = {}, setBlogProductTags, refreshData }) {
   const [modal, setModal] = useState(null)
   const [formData, setFormData] = useState({})
+  const [selectedProductTags, setSelectedProductTags] = useState([])
   const [uploading, setUploading] = useState(false)
   const [isAiProcessing, setIsAiProcessing] = useState(false)
 
-  useEffect(() => {
-    if (modal && modal !== 'add') {
-      setFormData(modal)
+  const openModal = (target) => {
+    setModal(target)
+    if (target && target !== 'add') {
+      setFormData(target)
+      setSelectedProductTags(getBlogProductTagIds(target, blogProductTags).map(String))
     } else {
       setFormData({ title: '', slug: '', excerpt: '', content: '', image_url: '', keywords: '', is_published: true })
+      setSelectedProductTags([])
     }
-  }, [modal])
+  }
+
+  const toggleProductTag = (product) => {
+    const idStr = String(product.id)
+    const slugStr = slugifyProductName(product.name)
+    setSelectedProductTags((prev) => {
+      const isSelected = prev.some((t) => String(t) === idStr || String(t) === slugStr)
+      if (isSelected) {
+        return prev.filter((t) => String(t) !== idStr && String(t) !== slugStr)
+      }
+      return [...prev, idStr]
+    })
+  }
 
   const handleFileChange = async (e) => {
     const file = e.target.files[0]
@@ -975,6 +992,7 @@ function BlogManager({ blogs, setBlogs, refreshData, contact }) {
     e.preventDefault()
     try {
       const payload = { ...formData }
+      delete payload.tagged_products
       if (!payload.slug) {
         payload.slug = payload.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '')
       }
@@ -994,6 +1012,16 @@ function BlogManager({ blogs, setBlogs, refreshData, contact }) {
       } else if (error) {
         throw error
       }
+
+      const nextTagsMap = {
+        ...(blogProductTags || {}),
+        [payload.slug]: selectedProductTags,
+      }
+      const { error: tagErr } = await supabase
+        .from('site_settings')
+        .upsert({ key: 'blog_tagged_products', value: nextTagsMap }, { onConflict: 'key' })
+      if (tagErr) throw tagErr
+      setBlogProductTags?.(nextTagsMap)
       
       await refreshData()
       setModal(null)
@@ -1123,13 +1151,15 @@ function BlogManager({ blogs, setBlogs, refreshData, contact }) {
           <h2 style={{ fontSize: '1.5rem', marginBottom: 4 }}>Blog Management</h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Create and manage SEO-optimized blog posts.</p>
         </div>
-        <button onClick={() => setModal('add')} className="hero-btn" style={{ background: 'var(--primary)', color: 'white', padding: '12px 24px', margin: 0 }}>
+        <button onClick={() => openModal('add')} className="hero-btn" style={{ background: 'var(--primary)', color: 'white', padding: '12px 24px', margin: 0 }}>
           <LucideIcon name="Plus" size={18} />
           New Post
         </button>
       </div>
       <div style={{ display: 'grid', gap: 20 }}>
-        {(blogs || []).map(b => (
+        {(blogs || []).map(b => {
+          const taggedIds = getBlogProductTagIds(b, blogProductTags)
+          return (
           <div key={b.id} className="premium-card" style={{ padding: 24, display: 'flex', gap: 24, alignItems: 'center' }}>
             <div style={{ width: 100, height: 100, borderRadius: 16, background: 'var(--surface-hover)', overflow: 'hidden', flexShrink: 0 }}>
               {b.image_url ? <img src={b.image_url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center'}}><LucideIcon name="Image" /></div>}
@@ -1137,7 +1167,7 @@ function BlogManager({ blogs, setBlogs, refreshData, contact }) {
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: 8 }}>{b.title}</div>
               <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: 8 }}>{b.excerpt?.substring(0, 100)}...</div>
-              <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '0.75rem', fontWeight: 800, padding: '2px 8px', borderRadius: 4, background: b.is_published ? 'rgba(16, 185, 129, 0.1)' : 'rgba(107, 114, 128, 0.1)', color: b.is_published ? '#10b981' : '#6b7280' }}>
                   {b.is_published ? 'PUBLISHED' : 'DRAFT'}
                 </span>
@@ -1147,14 +1177,20 @@ function BlogManager({ blogs, setBlogs, refreshData, contact }) {
                     {b.faqs.length} FAQs
                   </span>
                 )}
+                {taggedIds.length > 0 && (
+                  <span style={{ fontSize: '0.7rem', fontWeight: 700, background: 'rgba(var(--primary-rgb), 0.1)', color: 'var(--primary)', padding: '2px 8px', borderRadius: 4 }}>
+                    {taggedIds.length} Product{taggedIds.length > 1 ? 's' : ''} Tagged
+                  </span>
+                )}
               </div>
             </div>
             <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={() => setModal(b)} style={{ width: 44, height: 44, borderRadius: 100, background: 'var(--surface-hover)', border: '1px solid var(--border)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-primary)' }}><LucideIcon name="Edit" size={18} /></button>
+              <button onClick={() => openModal(b)} style={{ width: 44, height: 44, borderRadius: 100, background: 'var(--surface-hover)', border: '1px solid var(--border)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-primary)' }}><LucideIcon name="Edit" size={18} /></button>
               <button onClick={() => handleDelete(b.id)} style={{ width: 44, height: 44, borderRadius: 100, background: 'rgba(239, 68, 68, 0.05)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.2)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><LucideIcon name="Trash2" size={18} /></button>
             </div>
           </div>
-        ))}
+          )
+        })}
       </div>
 
       {modal && (
@@ -1272,6 +1308,85 @@ function BlogManager({ blogs, setBlogs, refreshData, contact }) {
                     </p>
                   )}
                 </div>
+              </div>
+
+              {/* Tag Products (Small Buy Cards) */}
+              <div style={{ width: '100%', borderTop: '1px solid var(--border)', paddingTop: 20 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                  <div>
+                    <label style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', display: 'block' }}>
+                      Tag Products (Small Buy Cards)
+                    </label>
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                      Select products to show as clickable buy cards inside this blog post.
+                    </span>
+                  </div>
+                  {selectedProductTags.length > 0 && (
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--primary)' }}>
+                      {selectedProductTags.length} selected
+                    </span>
+                  )}
+                </div>
+
+                {products.length === 0 ? (
+                  <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>No products available.</p>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
+                    {products.map((product) => {
+                      const idStr = String(product.id)
+                      const slugStr = slugifyProductName(product.name)
+                      const selected = selectedProductTags.some((t) => String(t) === idStr || String(t) === slugStr)
+                      return (
+                        <button
+                          key={product.id}
+                          type="button"
+                          onClick={() => toggleProductTag(product)}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 10,
+                            padding: '10px 12px',
+                            borderRadius: 12,
+                            border: `1px solid ${selected ? 'var(--primary)' : 'var(--border)'}`,
+                            background: selected ? 'rgba(var(--primary-rgb), 0.08)' : 'var(--surface-hover)',
+                            cursor: 'pointer',
+                            textAlign: 'left',
+                            transition: 'all 0.2s ease',
+                          }}
+                        >
+                          <div style={{ width: 38, height: 38, borderRadius: 8, background: 'var(--surface)', overflow: 'hidden', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--border)' }}>
+                            {product.image_url ? (
+                              <img src={product.image_url} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            ) : (
+                              <LucideIcon name="Package" size={16} color="var(--primary)" />
+                            )}
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {product.name}
+                            </div>
+                            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)' }}>
+                              {product.price_range}
+                            </div>
+                          </div>
+                          <div style={{
+                            width: 20,
+                            height: 20,
+                            borderRadius: 6,
+                            border: `1px solid ${selected ? 'var(--primary)' : 'var(--border)'}`,
+                            background: selected ? 'var(--primary)' : 'transparent',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                          }}>
+                            {selected && <LucideIcon name="Check" size={13} color="white" />}
+                          </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '16px', background: 'var(--surface-hover)', borderRadius: 12, border: '1px solid var(--border)' }}>
