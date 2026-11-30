@@ -246,6 +246,7 @@ export default function App() {
   const [enquiries, setEnquiries] = useState([])
   const [blogs, setBlogs] = useState(DEFAULT_BLOGS)
   const [blogProductTags, setBlogProductTags] = useState({})
+  const [productHighlights, setProductHighlights] = useState({})
   const [adminLoggedIn, setAdminLoggedIn] = useState(false)
   const [showAdmin, setShowAdmin] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -287,6 +288,7 @@ export default function App() {
         const statsMarquee = settingsData.find(s => s.key === 'stats_marquee')
         const brandsData = settingsData.find(s => s.key === 'brands')
         const blogTagsData = settingsData.find(s => s.key === 'blog_tagged_products')
+        const productHighlightsData = settingsData.find(s => s.key === 'product_highlights')
         if (contactInfo) {
           setContact({
             ...DEFAULT_CONTACT,
@@ -298,6 +300,7 @@ export default function App() {
         if (statsMarquee) setStats(statsMarquee.value)
         if (brandsData) setBrands(brandsData.value)
         if (blogTagsData?.value) setBlogProductTags(blogTagsData.value)
+        if (productHighlightsData?.value) setProductHighlights(productHighlightsData.value)
       }
     } catch (error) {
       console.error('Error fetching data from Supabase:', error)
@@ -328,6 +331,7 @@ export default function App() {
     enquiries, setEnquiries, 
     blogs, setBlogs,
     blogProductTags, setBlogProductTags,
+    productHighlights, setProductHighlights,
     darkMode, toggleDarkMode,
     refreshData: fetchData
   }
@@ -354,7 +358,7 @@ export default function App() {
           <Route path="/" element={<MainLayout {...sharedProps} />}>
             <Route index element={<HomePage {...sharedProps} />} />
             <Route path="products" element={<ProductsPage products={products} contact={contact} />} />
-            <Route path="product/:id" element={<ProductDetailPage products={products} contact={contact} />} />
+            <Route path="product/:id" element={<ProductDetailPage products={products} contact={contact} productHighlights={productHighlights} />} />
             <Route path="products/:category" element={<ProductsPage products={products} contact={contact} />} />
             <Route path="fish-farming-equipment" element={<ProductsPage products={products} contact={contact} />} />
             <Route path="about" element={<AboutPage contact={contact} testimonials={testimonials} brands={brands} />} />

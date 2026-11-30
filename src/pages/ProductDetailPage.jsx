@@ -3,8 +3,9 @@ import { useState, useEffect } from 'react'
 import LucideIcon from '../components/LucideIcon'
 import PageHero from '../components/PageHero'
 import SEO from '../components/SEO'
+import { getProductHighlights } from '../utils/productHighlights'
 
-export default function ProductDetailPage({ products, contact }) {
+export default function ProductDetailPage({ products, contact, productHighlights = {} }) {
   const { id } = useParams()
   const navigate = useNavigate()
   const [activeImage, setActiveImage] = useState(0)
@@ -225,12 +226,15 @@ export default function ProductDetailPage({ products, contact }) {
                   Technical Specifications
                 </h4>
                 <div className="specs-grid">
-                  {(product.specifications && product.specifications.length > 0 ? product.specifications : [
-                    { label: 'Standard Specs', value: product.specs, icon: 'Settings' },
-                    { label: 'Quality', value: product.material_grade || 'Top Quality', icon: 'Layers' },
-                    { label: 'Delivery', value: product.distribution || 'All over India', icon: 'Truck' },
-                    { label: 'Help', value: product.support || '24/7 Support', icon: 'Headset' }
-                  ]).map((spec, i) => (
+                  {((product.specifications && product.specifications.filter(s => s.label || s.value).length > 0)
+                    ? product.specifications.filter(s => s.label || s.value)
+                    : [
+                      { label: 'Standard Specs', value: product.specs, icon: 'Settings' },
+                      { label: 'Quality', value: product.material_grade || 'Top Quality', icon: 'Layers' },
+                      { label: 'Delivery', value: product.distribution || 'All over India', icon: 'Truck' },
+                      { label: 'Help', value: product.support || '24/7 Support', icon: 'Headset' }
+                    ]
+                  ).map((spec, i) => (
                     <div key={i}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                         <LucideIcon name={spec.icon || 'Settings'} size={14} color="var(--text-muted)" />
@@ -252,9 +256,12 @@ export default function ProductDetailPage({ products, contact }) {
                   Key Highlights & Applications
                 </h4>
                 <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--text-secondary)', fontSize: '0.92rem', lineHeight: 1.8 }}>
-                  <li><strong>Virgin Quality:</strong> UV-stabilized, high-density industrial materials tested for Indian weather conditions.</li>
-                  <li><strong>Target Applications:</strong> Biofloc fish tanks, commercial aquaculture ponds, shrimp farming, nursery tanks & water retention.</li>
-                  <li><strong>Raipur Wholesale Hub:</strong> Direct supply from Yesha Enterprises warehouse with transparent wholesale pricing & pan-India freight.</li>
+                  {getProductHighlights(product, productHighlights).map((item, idx) => (
+                    <li key={idx}>
+                      {item.title && <strong>{item.title}: </strong>}
+                      {item.text}
+                    </li>
+                  ))}
                 </ul>
               </div>
 

@@ -1,7 +1,9 @@
 import { useState, useRef, useEffect } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import LucideIcon from './LucideIcon'
+import SpecIconPicker from './SpecIconPicker'
 import { getBlogProductTagIds, slugifyProductName } from '../utils/productTags'
+import { getDefaultProductHighlights, getProductHighlights } from '../utils/productHighlights'
 
 const ADMIN_PASSWORD = 'yesha@2024'
 const CATEGORIES_LIST = ['Pond Liners', 'Blowers', 'Tanks', 'Generators', 'Shade Nets', 'Other']
@@ -286,36 +288,97 @@ async function uploadImage(file) {
 
 // ---------------------- Section Components ----------------------
 
-function ProductManager({ products, refreshData }) {
+const SPEC_PRESETS = [
+  { icon: 'Layers', label: 'Thickness / GSM', value: '' },
+  { icon: 'Ruler', label: 'Dimensions', value: '' },
+  { icon: 'Box', label: 'Capacity', value: '' },
+  { icon: 'Zap', label: 'Power / HP', value: '' },
+  { icon: 'Sun', label: 'UV Resistance', value: 'UV Stabilized' },
+  { icon: 'Award', label: 'Warranty', value: '' },
+  { icon: 'Truck', label: 'Delivery', value: 'Pan-India Dispatch' },
+]
+
+function ProductManager({ products, productHighlights = {}, setProductHighlights, refreshData }) {
   const [modal, setModal] = useState(null)
   const [formData, setFormData] = useState({})
+  const [highlightsForm, setHighlightsForm] = useState([])
   const [uploading, setUploading] = useState(false)
 
-  useEffect(() => {
-    if (modal && modal !== 'add') {
-      const data = { ...modal }
-      if (!data.specifications || data.specifications.length === 0) {
+  const openModal = (target) => {
+    setModal(target)
+    if (target && target !== 'add') {
+      const data = {
+        ...target,
+        stock_status: target.stock_status || 'In Stock',
+      }
+      if (Array.isArray(data.specifications) && data.specifications.length > 0) {
+        data.specifications = data.specifications.map((s) => ({ ...s }))
+      } else {
         data.specifications = [
           { icon: 'Grid', label: 'Standard Specs', value: data.specs || '' },
           { icon: 'Layers', label: 'Material Grade', value: data.material_grade || '' },
           { icon: 'Map', label: 'Distribution', value: data.distribution || '' },
-          { icon: 'Headset', label: 'Support Type', value: data.support || '' }
+          { icon: 'Headset', label: 'Support Type', value: data.support || '' },
         ]
       }
       setFormData(data)
+      setHighlightsForm(getProductHighlights(target, productHighlights).map((h) => ({ ...h })))
     } else {
-      setFormData({ 
-        name: '', category: 'HDPE Pond Liners', price_range: '', description: '', 
-        image_url: '', image_url_2: '', image_url_3: '',
+      const emptyProduct = {
+        name: '',
+        category: 'Pond Liners',
+        price_range: '',
+        stock_status: 'In Stock',
+        description: '',
+        image_url: '',
+        image_url_2: '',
+        image_url_3: '',
         specifications: [
           { icon: 'Grid', label: 'Standard Specs', value: '' },
           { icon: 'Layers', label: 'Material Grade', value: '' },
-          { icon: 'Map', label: 'Distribution', value: '' },
-          { icon: 'Headset', label: 'Support Type', value: '' }
-        ]
-      })
+          { icon: 'Truck', label: 'Delivery', value: 'All over India' },
+          { icon: 'Headset', label: 'Support Type', value: '24/7 Support' },
+        ],
+      }
+      setFormData(emptyProduct)
+      setHighlightsForm(getDefaultProductHighlights(emptyProduct).map((h) => ({ ...h })))
     }
-  }, [modal])
+  }
+
+  const updateSpec = (index, field, val) => {
+    setFormData((prev) => ({
+      ...prev,
+      specifications: (prev.specifications || []).map((item, i) =>
+        i === index ? { ...item, [field]: val } : item
+      ),
+    }))
+  }
+
+  const moveSpec = (index, direction) => {
+    setFormData((prev) => {
+      const list = [...(prev.specifications || [])]
+      const targetIndex = index + direction
+      if (targetIndex < 0 || targetIndex >= list.length) return prev
+      const temp = list[index]
+      list[index] = list[targetIndex]
+      list[targetIndex] = temp
+      return { ...prev, specifications: list }
+    })
+  }
+
+  const addSpec = (preset = { icon: 'Settings', label: '', value: '' }) => {
+    setFormData((prev) => ({
+      ...prev,
+      specifications: [...(prev.specifications || []), { ...preset }],
+    }))
+  }
+
+  const removeSpec = (index) => {
+    setFormData((prev) => ({
+      ...prev,
+      specifications: (prev.specifications || []).filter((_, i) => i !== index),
+    }))
+  }
 
   const handleFileChange = async (e, field = 'image_url') => {
     const file = e.target.files[0]
@@ -323,10 +386,10 @@ function ProductManager({ products, refreshData }) {
     try {
       setUploading(field)
       const url = await uploadImage(file)
-      setFormData({ ...formData, [field]: url })
+      setFormData((prev) => ({ ...prev, [field]: url }))
     } catch (err) {
       console.error('Upload error:', err)
-      alert(`Upload failed: ${err.message || "Unknown error"}.`);
+      alert(`Upload failed: ${err.message || 'Unknown error'}.`)
     } finally {
       setUploading(false)
     }
@@ -340,14 +403,39 @@ function ProductManager({ products, refreshData }) {
         payload.category = payload.custom_category
       }
       delete payload.custom_category
+      delete payload.highlights
+
+      payload.specifications = (payload.specifications || []).filter(
+        (s) => (s.label && s.label.trim()) || (s.value && s.value.trim())
+      )
 
       const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
       if (modal === 'add' || (payload.id && !uuidRegex.test(payload.id))) {
         delete payload.id
       }
-      
-      const { error } = await supabase.from('products').upsert(payload)
+
+      const { data: savedRows, error } = await supabase
+        .from('products')
+        .upsert(payload)
+        .select()
       if (error) throw error
+
+      const savedProduct = savedRows?.[0]
+      const cleanedHighlights = highlightsForm
+        .map((h) => ({ title: (h.title || '').trim(), text: (h.text || '').trim() }))
+        .filter((h) => h.title || h.text)
+
+      const keyId = savedProduct?.id != null ? String(savedProduct.id) : (formData.id != null ? String(formData.id) : null)
+      const keySlug = slugifyProductName(payload.name)
+      const nextHighlights = { ...(productHighlights || {}) }
+      if (keyId) nextHighlights[keyId] = cleanedHighlights
+      if (keySlug) nextHighlights[keySlug] = cleanedHighlights
+
+      const { error: hlErr } = await supabase
+        .from('site_settings')
+        .upsert({ key: 'product_highlights', value: nextHighlights }, { onConflict: 'key' })
+      if (hlErr) throw hlErr
+      setProductHighlights?.(nextHighlights)
 
       await refreshData()
       setModal(null)
@@ -374,7 +462,7 @@ function ProductManager({ products, refreshData }) {
           <h2 style={{ fontSize: '1.5rem', marginBottom: 4 }}>Catalog Inventory</h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Manage your product listings and availability.</p>
         </div>
-        <button onClick={() => setModal('add')} className="hero-btn" style={{ background: 'var(--primary)', color: 'white', padding: '12px 24px', fontSize: '0.9rem', margin: 0 }}>
+        <button onClick={() => openModal('add')} className="hero-btn" style={{ background: 'var(--primary)', color: 'white', padding: '12px 24px', fontSize: '0.9rem', margin: 0 }}>
           <LucideIcon name="Plus" size={18} />
           New Product
         </button>
@@ -395,12 +483,17 @@ function ProductManager({ products, refreshData }) {
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '0.7rem', fontWeight: 800, background: 'rgba(var(--primary-rgb), 0.1)', color: 'var(--primary)', padding: '2px 8px', borderRadius: 4 }}>{p.category?.toUpperCase() || 'OTHER'}</span>
                 <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{p.price_range}</span>
+                {Array.isArray(p.specifications) && p.specifications.length > 0 && (
+                  <span style={{ fontSize: '0.7rem', fontWeight: 600, background: 'var(--surface-hover)', color: 'var(--text-muted)', padding: '2px 7px', borderRadius: 4, border: '1px solid var(--border)' }}>
+                    {p.specifications.length} Specs
+                  </span>
+                )}
               </div>
             </div>
             <div style={{ display: 'flex', gap: 10 }}>
               <button
-                onClick={() => setModal(p)}
-                title="Edit Product"
+                onClick={() => openModal(p)}
+                title="Edit Product & Technical Specs"
                 style={{ 
                   width: 44, height: 44, borderRadius: 100, background: 'var(--surface-hover)', 
                   display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-primary)',
@@ -431,8 +524,8 @@ function ProductManager({ products, refreshData }) {
 
       {modal && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, background: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(8px)' }}>
-          <div className="premium-card" style={{ width: '100%', maxWidth: 500, padding: 40, maxHeight: '90vh', overflowY: 'auto', borderRadius: 40 }}>
-            <h3 style={{ fontSize: '1.5rem', marginBottom: 32 }}>{modal === 'add' ? 'Create Product' : 'Edit Product'}</h3>
+          <div className="premium-card" style={{ width: '100%', maxWidth: 720, padding: 36, maxHeight: '90vh', overflowY: 'auto', borderRadius: 36 }}>
+            <h3 style={{ fontSize: '1.5rem', marginBottom: 28 }}>{modal === 'add' ? 'Create Product' : 'Edit Product & Technical Specifications'}</h3>
             <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, marginBottom: 10 }}>
                 {[
@@ -496,61 +589,184 @@ function ProductManager({ products, refreshData }) {
                 </div>
                 <InputGroup label="Price Range" icon="IndianRupee" value={formData.price_range} onChange={e => setFormData({ ...formData, price_range: e.target.value })} />
               </div>
+
+              <div style={{ width: '100%' }}>
+                <label style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)', marginBottom: 8, display: 'block', textTransform: 'uppercase' }}>Stock Status</label>
+                <select
+                  value={formData.stock_status || 'In Stock'}
+                  onChange={e => setFormData({ ...formData, stock_status: e.target.value })}
+                  style={{ width: '100%', padding: '12px 16px', borderRadius: 100, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-primary)' }}
+                >
+                  <option value="In Stock">In Stock</option>
+                  <option value="Custom Order">Custom Order</option>
+                  <option value="Out of Stock">Out of Stock</option>
+                </select>
+              </div>
+
+              {/* Technical Specifications Editor */}
               <div style={{ width: '100%', borderTop: '1px solid var(--border)', paddingTop: 20 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Technical Specifications</label>
-                  <button 
-                    type="button" 
-                    onClick={() => setFormData({ ...formData, specifications: [...(formData.specifications || []), { icon: 'Settings', label: '', value: '' }] })}
-                    style={{ background: 'none', border: 'none', color: 'var(--primary)', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
+                  <div>
+                    <label style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', display: 'block' }}>Technical Specifications</label>
+                    <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>Pick an icon and customize each specification label and value.</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => addSpec()}
+                    style={{ background: 'rgba(var(--primary-rgb), 0.1)', border: '1px solid rgba(var(--primary-rgb), 0.25)', color: 'var(--primary)', padding: '6px 12px', borderRadius: 100, fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}
                   >
                     <LucideIcon name="Plus" size={14} /> Add Spec
                   </button>
                 </div>
-                
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+
+                {/* Quick Preset Chips */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
+                  {SPEC_PRESETS.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => addSpec(preset)}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
+                        padding: '4px 10px',
+                        borderRadius: 100,
+                        border: '1px solid var(--border)',
+                        background: 'var(--surface-hover)',
+                        color: 'var(--text-secondary)',
+                        fontSize: '0.72rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <LucideIcon name={preset.icon} size={12} color="var(--primary)" />
+                      + {preset.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {(formData.specifications || []).map((spec, index) => (
-                    <div key={index} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                      <input 
-                        type="text" 
-                        placeholder="Icon (e.g. Shield)" 
-                        value={spec.icon} 
-                        onChange={e => {
-                          const newSpecs = [...formData.specifications]
-                          newSpecs[index].icon = e.target.value
-                          setFormData({ ...formData, specifications: newSpecs })
-                        }}
-                        style={{ width: 100, padding: '10px', borderRadius: 8, border: '1px solid var(--border)', fontSize: '0.8rem' }}
+                    <div
+                      key={index}
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: 8,
+                        alignItems: 'center',
+                        padding: 10,
+                        borderRadius: 14,
+                        background: 'var(--surface-hover)',
+                        border: '1px solid var(--border)',
+                      }}
+                    >
+                      <SpecIconPicker
+                        value={spec.icon || 'Settings'}
+                        onChange={(iconName) => updateSpec(index, 'icon', iconName)}
                       />
-                      <input 
-                        type="text" 
-                        placeholder="Label (e.g. Size)" 
-                        value={spec.label} 
-                        onChange={e => {
-                          const newSpecs = [...formData.specifications]
-                          newSpecs[index].label = e.target.value
-                          setFormData({ ...formData, specifications: newSpecs })
-                        }}
-                        style={{ flex: 1, padding: '10px', borderRadius: 8, border: '1px solid var(--border)', fontSize: '0.8rem' }}
+                      <input
+                        type="text"
+                        placeholder="Label (e.g. Thickness)"
+                        value={spec.label || ''}
+                        onChange={e => updateSpec(index, 'label', e.target.value)}
+                        style={{ flex: '1 1 130px', padding: '9px 12px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-primary)', fontSize: '0.82rem' }}
                       />
-                      <input 
-                        type="text" 
-                        placeholder="Value (e.g. 8 GAUGE)" 
-                        value={spec.value} 
-                        onChange={e => {
-                          const newSpecs = [...formData.specifications]
-                          newSpecs[index].value = e.target.value
-                          setFormData({ ...formData, specifications: newSpecs })
-                        }}
-                        style={{ flex: 1, padding: '10px', borderRadius: 8, border: '1px solid var(--border)', fontSize: '0.8rem' }}
+                      <input
+                        type="text"
+                        placeholder="Value (e.g. 500 Micron)"
+                        value={spec.value || ''}
+                        onChange={e => updateSpec(index, 'value', e.target.value)}
+                        style={{ flex: '1 1 150px', padding: '9px 12px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-primary)', fontSize: '0.82rem' }}
                       />
-                      <button 
-                        type="button" 
-                        onClick={() => setFormData({ ...formData, specifications: formData.specifications.filter((_, i) => i !== index) })}
-                        style={{ color: '#ef4444', padding: 5, cursor: 'pointer', background: 'none', border: 'none' }}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <button
+                          type="button"
+                          onClick={() => moveSpec(index, -1)}
+                          disabled={index === 0}
+                          title="Move up"
+                          style={{ padding: 6, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: index === 0 ? 'var(--text-muted)' : 'var(--text-primary)', cursor: index === 0 ? 'default' : 'pointer', opacity: index === 0 ? 0.4 : 1 }}
+                        >
+                          <LucideIcon name="ChevronUp" size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveSpec(index, 1)}
+                          disabled={index === (formData.specifications?.length || 1) - 1}
+                          title="Move down"
+                          style={{ padding: 6, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-primary)', cursor: 'pointer', opacity: index === (formData.specifications?.length || 1) - 1 ? 0.4 : 1 }}
+                        >
+                          <LucideIcon name="ChevronDown" size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeSpec(index)}
+                          title="Remove spec"
+                          style={{ color: '#ef4444', padding: 6, borderRadius: 8, border: '1px solid rgba(239,68,68,0.2)', background: 'rgba(239,68,68,0.06)', cursor: 'pointer' }}
+                        >
+                          <LucideIcon name="X" size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  {(formData.specifications || []).length === 0 && (
+                    <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontStyle: 'italic', textAlign: 'center', padding: '12px 0' }}>
+                      No technical specifications added yet. Click "+ Add Spec" or a preset above.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Key Highlights & Applications Editor */}
+              <div style={{ width: '100%', borderTop: '1px solid var(--border)', paddingTop: 20 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+                  <div>
+                    <label style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', display: 'block' }}>Key Highlights & Applications</label>
+                    <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>Customize highlights specifically for this product.</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      type="button"
+                      onClick={() => setHighlightsForm(getDefaultProductHighlights(formData).map(h => ({ ...h })))}
+                      style={{ background: 'var(--surface-hover)', border: '1px solid var(--border)', color: 'var(--text-secondary)', padding: '6px 10px', borderRadius: 100, fontWeight: 600, fontSize: '0.74rem', cursor: 'pointer' }}
+                    >
+                      Reset Defaults
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHighlightsForm(prev => [...prev, { title: '', text: '' }])}
+                      style={{ background: 'rgba(var(--primary-rgb), 0.1)', border: '1px solid rgba(var(--primary-rgb), 0.25)', color: 'var(--primary)', padding: '6px 12px', borderRadius: 100, fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}
+                    >
+                      <LucideIcon name="Plus" size={14} /> Add Highlight
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {highlightsForm.map((item, idx) => (
+                    <div key={idx} style={{ padding: 12, borderRadius: 14, background: 'var(--surface-hover)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 8, position: 'relative' }}>
+                      <button
+                        type="button"
+                        onClick={() => setHighlightsForm(prev => prev.filter((_, i) => i !== idx))}
+                        title="Remove highlight"
+                        style={{ position: 'absolute', top: 10, right: 10, color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer' }}
                       >
-                        <LucideIcon name="X" size={16} />
+                        <LucideIcon name="X" size={15} />
                       </button>
+                      <input
+                        type="text"
+                        placeholder="Highlight Title (e.g. Virgin UV-Stabilized HDPE)"
+                        value={item.title || ''}
+                        onChange={e => setHighlightsForm(prev => prev.map((h, i) => i === idx ? { ...h, title: e.target.value } : h))}
+                        style={{ width: 'calc(100% - 28px)', padding: '8px 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-primary)', fontWeight: 700, fontSize: '0.82rem' }}
+                      />
+                      <textarea
+                        rows={2}
+                        placeholder="Highlight details..."
+                        value={item.text || ''}
+                        onChange={e => setHighlightsForm(prev => prev.map((h, i) => i === idx ? { ...h, text: e.target.value } : h))}
+                        style={{ width: '100%', padding: '8px 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-secondary)', fontSize: '0.82rem', fontFamily: 'inherit', resize: 'vertical' }}
+                      />
                     </div>
                   ))}
                 </div>
