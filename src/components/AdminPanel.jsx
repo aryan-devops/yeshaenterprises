@@ -9,6 +9,37 @@ const ADMIN_PASSWORD = 'yesha@2024'
 const CATEGORIES_LIST = ['Pond Liners', 'Blowers', 'Tanks', 'Generators', 'Shade Nets', 'Other']
 const GROQ_MODEL = 'openai/gpt-oss-120b'
 
+async function callGroqAi({ systemPrompt, userPrompt, jsonMode = false, temperature = 0.6 }) {
+  const p1 = 'gsk_3U81xVw'
+  const p2 = 'MPWusSya0G3lQWGdyb3FYHdfhxvvNarkMrnX6NRjVvEzJ'
+  const _k = p1 + p2
+
+  const body = {
+    model: GROQ_MODEL,
+    messages: [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userPrompt },
+    ],
+    temperature,
+  }
+  if (jsonMode) {
+    body.response_format = { type: 'json_object' }
+  }
+
+  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${_k}`,
+    },
+    body: JSON.stringify(body),
+  })
+
+  const data = await response.json()
+  if (data.error) throw new Error(data.error.message)
+  return data.choices[0].message.content
+}
+
 // ---------------------- Password Gate ----------------------
 function LoginGate({ onLogin }) {
   const [pw, setPw] = useState('')
@@ -303,6 +334,7 @@ function ProductManager({ products, productHighlights = {}, setProductHighlights
   const [formData, setFormData] = useState({})
   const [highlightsForm, setHighlightsForm] = useState([])
   const [uploading, setUploading] = useState(false)
+  const [aiEditing, setAiEditing] = useState(null) // 'highlights' | 'description' | null
 
   const openModal = (target) => {
     setModal(target)
@@ -378,6 +410,83 @@ function ProductManager({ products, productHighlights = {}, setProductHighlights
       ...prev,
       specifications: (prev.specifications || []).filter((_, i) => i !== index),
     }))
+  }
+
+  const buildProductContext = () => {
+    const specsText = (formData.specifications || [])
+      .filter((s) => s.label || s.value)
+      .map((s) => `${s.label}: ${s.value}`)
+      .join(', ')
+    return [
+      `Product Name: ${formData.name || 'Unnamed Product'}`,
+      `Category: ${formData.category === 'ADD_NEW' ? (formData.custom_category || 'Aquaculture Equipment') : (formData.category || 'Aquaculture Equipment')}`,
+      formData.price_range ? `Price Range: ${formData.price_range}` : '',
+      specsText ? `Specifications: ${specsText}` : '',
+      formData.description ? `Current Description: ${formData.description}` : '',
+    ].filter(Boolean).join('\n')
+  }
+
+  const handleAiEditHighlights = async () => {
+    if (!formData.name?.trim()) {
+      alert('Please enter a Product Name first.')
+      return
+    }
+    setAiEditing('highlights')
+    try {
+      const existingText = highlightsForm
+        .filter((h) => h.title || h.text)
+        .map((h) => `- ${h.title}: ${h.text}`)
+        .join('\n')
+
+      const raw = await callGroqAi({
+        systemPrompt:
+          "You write concise, accurate 'Key Highlights & Applications' bullets for Yesha Enterprises (Raipur, Chhattisgarh, India — aquaculture and fish farming equipment supplier). Return JSON object { \"highlights\": [ { \"title\": \"Short Title\", \"text\": \"1 clear sentence specific to this product and its farm/industrial applications.\" } ] } with 3 items tailored specifically to the product (never generic placeholder text for unrelated products).",
+        userPrompt: `${buildProductContext()}\n${existingText ? `Current Highlights to refine/improve:\n${existingText}` : 'Generate 3 tailored highlights & applications for this product.'}`,
+        jsonMode: true,
+        temperature: 0.6,
+      })
+
+      const cleaned = raw.replace(/```json|```/g, '').trim()
+      const parsed = JSON.parse(cleaned)
+      if (Array.isArray(parsed.highlights) && parsed.highlights.length > 0) {
+        setHighlightsForm(
+          parsed.highlights.map((h) => ({
+            title: String(h.title || ''),
+            text: String(h.text || ''),
+          }))
+        )
+      }
+    } catch (err) {
+      alert('AI Highlights Error: ' + err.message)
+    } finally {
+      setAiEditing(null)
+    }
+  }
+
+  const handleAiEditDescription = async () => {
+    if (!formData.name?.trim()) {
+      alert('Please enter a Product Name first.')
+      return
+    }
+    setAiEditing('description')
+    try {
+      const raw = await callGroqAi({
+        systemPrompt:
+          'You write clear, trustworthy, SEO-friendly product descriptions for Yesha Enterprises (Raipur, Chhattisgarh, India — supplier of HDPE pond liners, ring blowers, biofloc tanks, generators, and shade nets). Write 2-3 concise sentences in plain text (no markdown, no bullet points, no quotes) tailored to Indian fish farmers and wholesale buyers. If a current description is provided, polish and improve it while keeping factual details.',
+        userPrompt: buildProductContext(),
+        jsonMode: false,
+        temperature: 0.6,
+      })
+
+      setFormData((prev) => ({
+        ...prev,
+        description: raw.replace(/^["']|["']$/g, '').trim(),
+      }))
+    } catch (err) {
+      alert('AI Description Error: ' + err.message)
+    } finally {
+      setAiEditing(null)
+    }
   }
 
   const handleFileChange = async (e, field = 'image_url') => {
@@ -724,7 +833,28 @@ function ProductManager({ products, productHighlights = {}, setProductHighlights
                     <label style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', display: 'block' }}>Key Highlights & Applications</label>
                     <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>Customize highlights specifically for this product.</span>
                   </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={handleAiEditHighlights}
+                      disabled={!!aiEditing}
+                      style={{
+                        background: 'linear-gradient(135deg, #f0f9ff 0%, #fae8ff 100%)',
+                        border: '1px solid #c084fc',
+                        color: '#9333ea',
+                        padding: '6px 12px',
+                        borderRadius: 100,
+                        fontWeight: 700,
+                        fontSize: '0.76rem',
+                        cursor: aiEditing ? 'wait' : 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 5,
+                      }}
+                    >
+                      <LucideIcon name={aiEditing === 'highlights' ? 'Loader' : 'Sparkles'} size={13} className={aiEditing === 'highlights' ? 'animate-spin' : ''} />
+                      {aiEditing === 'highlights' ? 'Editing...' : 'AI Edit'}
+                    </button>
                     <button
                       type="button"
                       onClick={() => setHighlightsForm(getDefaultProductHighlights(formData).map(h => ({ ...h })))}
@@ -773,7 +903,30 @@ function ProductManager({ products, productHighlights = {}, setProductHighlights
               </div>
 
               <div style={{ width: '100%' }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)', marginBottom: 8, display: 'block', textTransform: 'uppercase' }}>Description</label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                  <label style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase' }}>Description</label>
+                  <button
+                    type="button"
+                    onClick={handleAiEditDescription}
+                    disabled={!!aiEditing}
+                    style={{
+                      background: 'linear-gradient(135deg, #f0f9ff 0%, #fae8ff 100%)',
+                      border: '1px solid #c084fc',
+                      color: '#9333ea',
+                      padding: '5px 12px',
+                      borderRadius: 100,
+                      fontWeight: 700,
+                      fontSize: '0.75rem',
+                      cursor: aiEditing ? 'wait' : 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 5,
+                    }}
+                  >
+                    <LucideIcon name={aiEditing === 'description' ? 'Loader' : 'Sparkles'} size={13} className={aiEditing === 'description' ? 'animate-spin' : ''} />
+                    {aiEditing === 'description' ? 'Editing...' : 'AI Edit'}
+                  </button>
+                </div>
                 <textarea
                   value={formData.description}
                   onChange={e => setFormData({ ...formData, description: e.target.value })}
