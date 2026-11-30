@@ -21,12 +21,12 @@ export default function HeroSlider({ slides, contact }) {
   const prev = useCallback(() => goTo(current - 1), [current, goTo])
 
   useEffect(() => {
-    if (paused) return
+    if (paused || totalSlides <= 1) return
     intervalRef.current = setInterval(() => {
       next()
     }, 5000)
     return () => clearInterval(intervalRef.current)
-  }, [paused, next])
+  }, [paused, next, totalSlides])
 
   const onTouchStart = (e) => { touchStartX.current = e.touches[0].clientX }
   const onTouchEnd = (e) => {
@@ -41,36 +41,52 @@ export default function HeroSlider({ slides, contact }) {
 
   return (
     <section
-      style={{ position: 'relative', height: '80vh', minHeight: 'clamp(500px, 80vh, 700px)', overflow: 'hidden' }}
+      className="hero-slider-section"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
       <style>{`
+        .hero-slider-section {
+          position: relative;
+          height: 80vh;
+          min-height: clamp(500px, 80vh, 700px);
+          overflow: hidden;
+          display: flex;
+          align-items: center;
+        }
+
         .hero-progress-bar {
-          position: absolute; top: 0; left: 0; height: 6px;
+          position: absolute; top: 0; left: 0; height: 4px;
           background: var(--primary);
-          box-shadow: 0 0 15px var(--primary);
+          box-shadow: 0 0 12px var(--primary);
           animation: progress-horizontal 5s linear infinite;
           z-index: 100;
         }
         @keyframes progress-horizontal { from { width: 0; } to { width: 100%; } }
 
+        .hero-overlay {
+          position: absolute;
+          inset: 0;
+          background: linear-gradient(90deg, rgba(224, 242, 254, 0.95) 0%, rgba(240, 249, 255, 0.72) 45%, rgba(255,255,255,0) 100%);
+        }
+
         .hero-subtitle {
-          color: var(--text-primary);
-          font-weight: 700;
-          font-size: 0.9rem;
+          color: var(--primary-dark);
+          font-weight: 800;
+          font-size: 0.85rem;
           text-transform: uppercase;
           letter-spacing: 2px;
-          margin-bottom: 12px;
+          margin-bottom: 14px;
           opacity: 0;
           animation: fade-in 1s 0.3s forwards;
         }
 
         .hero-content {
           position: relative; z-index: 10;
-          max-width: 900px; padding: 0 24px;
+          max-width: 900px;
+          padding: 0 24px;
         }
 
         .hero-title {
@@ -79,7 +95,7 @@ export default function HeroSlider({ slides, contact }) {
           font-size: clamp(2.2rem, 10vw, 4rem);
           color: var(--text-primary);
           line-height: 1.1;
-          margin-bottom: 24px;
+          margin-bottom: 22px;
           opacity: 0;
           transform: translateY(30px);
           animation: slide-up 0.8s forwards;
@@ -88,60 +104,90 @@ export default function HeroSlider({ slides, contact }) {
         .hero-description {
           color: var(--text-secondary);
           margin-bottom: 30px;
-          max-width: 520px;
+          max-width: 540px;
           font-size: clamp(1rem, 4vw, 1.15rem);
+          line-height: 1.65;
           opacity: 0;
           animation: fade-in 1s 0.5s forwards;
         }
 
+        .hero-dots {
+          position: absolute;
+          bottom: 24px;
+          left: 50%;
+          transform: translateX(-50%);
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          z-index: 50;
+        }
+
+        .hero-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 100px;
+          border: none;
+          padding: 0;
+          cursor: pointer;
+          background: rgba(15, 23, 42, 0.25);
+          transition: all 0.3s ease;
+        }
+
+        .hero-dot.active {
+          width: 24px;
+          background: var(--primary);
+        }
+
         @media (max-width: 768px) {
+          .hero-slider-section {
+            height: auto;
+            min-height: 520px;
+            padding: 36px 0 56px;
+          }
+          .hero-overlay {
+            background: linear-gradient(180deg, rgba(224, 242, 254, 0.94) 0%, rgba(240, 249, 255, 0.88) 65%, rgba(240, 249, 255, 0.72) 100%);
+          }
           .hero-content {
-            padding-top: 40px;
-            text-align: left; /* strictly left aligned now */
+            padding: 8px 8px 0;
+            text-align: left;
+          }
+          .hero-subtitle {
+            font-size: 0.78rem;
+            letter-spacing: 1.8px;
+            margin-bottom: 10px;
           }
           .hero-title {
-            font-size: clamp(1.8rem, 8vw, 2.8rem); /* significantly smaller font on mobile */
-          }
-          .hero-icon-container {
-            margin: 0 0 20px 0; /* Left bound */
+            font-size: clamp(1.75rem, 7.2vw, 2.5rem);
+            line-height: 1.15;
+            margin-bottom: 14px;
           }
           .hero-description {
-            margin: 0 0 30px 0; /* Left bound, no auto margin */
-            font-size: 0.95rem; /* Smaller font on mobile */
+            margin: 0 0 22px 0;
+            font-size: 0.94rem;
+            line-height: 1.55;
+            color: #1e293b;
           }
           .hero-btns {
             flex-direction: column;
             width: 100%;
+            gap: 10px !important;
           }
           .hero-btn {
             width: 100%;
             justify-content: center;
           }
           .hero-controls {
-            display: none !important; /* Hide arrows completely on mobile */
+            display: none !important;
+          }
+          .hero-dots {
+            bottom: 16px;
           }
         }
 
-        .hero-icon-container {
-          width: 72px;
-          height: 72px;
-          border-radius: 20px;
-          background: rgba(0,0,0,0.03);
-          backdrop-filter: blur(12px);
-          border: 1px solid rgba(0,0,0,0.08);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          margin-bottom: 24px;
-        }
-
-        /* ===== ICON FIX ===== */
-        svg {
+        .hero-slider-section svg {
           display: block;
           transform: translateY(0.5px);
         }
-
-        /* Buttons are now handled globally in index.css */
 
         /* ===== SLIDER BUTTON FIX ===== */
         .slider-btn {
@@ -149,7 +195,7 @@ export default function HeroSlider({ slides, contact }) {
           height: 50px;
           border-radius: 14px;
           border: 1px solid rgba(0,0,0,0.08);
-          background: rgba(0,0,0,0.03);
+          background: rgba(255,255,255,0.65);
           backdrop-filter: blur(10px);
 
           display: flex;
@@ -164,7 +210,7 @@ export default function HeroSlider({ slides, contact }) {
 
         .slider-btn:hover {
           transform: scale(1.08);
-          background: rgba(0,0,0,0.08);
+          background: rgba(255,255,255,0.9);
         }
 
         .slider-btn svg {
@@ -174,7 +220,7 @@ export default function HeroSlider({ slides, contact }) {
       `}</style>
 
       {/* Progress */}
-      <div key={progressKey} className="hero-progress-bar" />
+      {totalSlides > 1 && <div key={progressKey} className="hero-progress-bar" />}
 
       {/* Slides */}
       <div style={{ position: 'absolute', inset: 0 }}>
@@ -205,23 +251,15 @@ export default function HeroSlider({ slides, contact }) {
               />
             )}
             
-            <div style={{
-              position: 'absolute', inset: 0,
-              background: 'linear-gradient(90deg, rgba(224, 242, 254, 0.95) 0%, rgba(240, 249, 255, 0.7) 40%, rgba(255,255,255,0) 100%)',
-              mixBlendMode: 'normal'
-            }} />
+            <div className="hero-overlay" />
           </div>
         ))}
       </div>
 
       {/* Content */}
-      <div className="container hero-container" style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'flex-start', paddingLeft: 'clamp(10px, 3vw, 24px)' }}>
+      <div className="container hero-container" style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'flex-start', paddingLeft: 'clamp(10px, 3vw, 24px)' }}>
         <div key={animKey} className="hero-content" style={{ textAlign: 'left', marginLeft: 0, marginRight: 'auto' }}>
           <div className="hero-subtitle">{slide.subtitle}</div>
-
-          <div className="hero-icon-container" style={{ marginLeft: 0 }}>
-            <LucideIcon name={slide?.icon} size={42} color="var(--primary)" />
-          </div>
 
           <h1 className="hero-title" style={{ maxWidth: '800px' }}>Fish Farming & Aquaculture Equipment Supplier in India</h1>
           <p className="hero-description" style={{ marginLeft: 0 }}><strong>{slide?.headline}</strong> — {slide?.description}</p>
@@ -232,12 +270,12 @@ export default function HeroSlider({ slides, contact }) {
               <LucideIcon name="ChevronRight" size={18} />
             </a>
 
-            <a href={`https://wa.me/${contact?.whatsapp || ''}`} className="hero-btn btn-secondary" style={{ backdropFilter: 'blur(8px)', background: 'rgba(0,0,0,0.05)', color: 'var(--text-primary)', border: '1px solid rgba(0,0,0,0.1)' }}>
+            <a href={`https://wa.me/${contact?.whatsapp || ''}`} className="hero-btn btn-secondary" style={{ backdropFilter: 'blur(8px)', background: 'rgba(255,255,255,0.65)', color: '#0f172a', border: '1px solid rgba(15,23,42,0.12)' }}>
               <LucideIcon name="MessageCircle" size={18} />
               {slide?.cta_secondary || slide?.cta2 || 'Direct Inquiry'}
             </a>
 
-            <a href={brochurePdf} download="Yesha_Enterprises_Brochure.pdf" className="hero-btn btn-tertiary" style={{ color: 'var(--text-primary)', background: 'transparent' }}>
+            <a href={brochurePdf} download="Yesha_Enterprises_Brochure.pdf" className="hero-btn btn-tertiary" style={{ color: '#0f172a', background: 'rgba(255,255,255,0.45)', border: '1px solid rgba(15,23,42,0.12)' }}>
               <LucideIcon name="Download" size={18} />
               Download Brochure
             </a>
@@ -245,23 +283,41 @@ export default function HeroSlider({ slides, contact }) {
         </div>
       </div>
 
-      {/* Controls */}
-      <div className="hero-controls" style={{
-        position: 'absolute',
-        bottom: 50,
-        right: 50,
-        display: 'flex',
-        gap: 12,
-        zIndex: 50
-      }}>
-        <button className="slider-btn" onClick={prev}>
-          <LucideIcon name="ArrowLeft" color="var(--text-primary)" />
-        </button>
+      {/* Slide Dots */}
+      {totalSlides > 1 && (
+        <div className="hero-dots" role="tablist" aria-label="Slide navigation">
+          {slides.map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-label={`Go to slide ${i + 1}`}
+              aria-selected={i === current}
+              className={`hero-dot ${i === current ? 'active' : ''}`}
+              onClick={() => goTo(i)}
+            />
+          ))}
+        </div>
+      )}
 
-        <button className="slider-btn" onClick={next}>
-          <LucideIcon name="ArrowRight" color="var(--text-primary)" />
-        </button>
-      </div>
+      {/* Controls */}
+      {totalSlides > 1 && (
+        <div className="hero-controls" style={{
+          position: 'absolute',
+          bottom: 50,
+          right: 50,
+          display: 'flex',
+          gap: 12,
+          zIndex: 50
+        }}>
+          <button className="slider-btn" onClick={prev} aria-label="Previous slide">
+            <LucideIcon name="ArrowLeft" color="var(--text-primary)" />
+          </button>
+
+          <button className="slider-btn" onClick={next} aria-label="Next slide">
+            <LucideIcon name="ArrowRight" color="var(--text-primary)" />
+          </button>
+        </div>
+      )}
     </section>
   )
 }
