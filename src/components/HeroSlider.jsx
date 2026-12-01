@@ -1,24 +1,15 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import LucideIcon from './LucideIcon'
 import brochurePdf from '../assets/yesha-enterprises.pdf'
-import { slugifyProductName } from '../utils/productTags'
 
-export default function HeroSlider({ slides = [], contact = {}, products = [], blogs = [] }) {
+export default function HeroSlider({ slides = [], contact = {} }) {
   const [current, setCurrent] = useState(0)
   const [animKey, setAnimKey] = useState(0)
-  const [paused, setPaused] = useState(false)
   const [progressKey, setProgressKey] = useState(0)
 
-  // Quick search state (Products & Blog)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [searchScope, setSearchScope] = useState('all') // 'all' | 'products' | 'blog'
-  const [searchOpen, setSearchOpen] = useState(false)
-
-  const navigate = useNavigate()
   const touchStartX = useRef(null)
   const intervalRef = useRef(null)
-  const searchWrapperRef = useRef(null)
   const totalSlides = slides?.length || 0
 
   const safeCurrent = totalSlides > 0 ? current % totalSlides : 0
@@ -37,22 +28,12 @@ export default function HeroSlider({ slides = [], contact = {}, products = [], b
   const prev = useCallback(() => goTo(safeCurrent - 1), [safeCurrent, goTo])
 
   useEffect(() => {
-    if (paused || searchOpen || searchQuery.trim().length > 0 || totalSlides <= 1) return
+    if (totalSlides <= 1) return
     intervalRef.current = setInterval(() => {
       next()
     }, 5000)
     return () => clearInterval(intervalRef.current)
-  }, [paused, searchOpen, searchQuery, next, totalSlides])
-
-  useEffect(() => {
-    const handleOutside = (e) => {
-      if (searchWrapperRef.current && !searchWrapperRef.current.contains(e.target)) {
-        setSearchOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleOutside)
-    return () => document.removeEventListener('mousedown', handleOutside)
-  }, [])
+  }, [next, totalSlides])
 
   const onTouchStart = (e) => {
     touchStartX.current = e.touches[0].clientX
@@ -65,55 +46,6 @@ export default function HeroSlider({ slides = [], contact = {}, products = [], b
       else prev()
     }
     touchStartX.current = null
-  }
-
-  const matchedProducts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
-    if (!q || searchScope === 'blog') return []
-    return (products || [])
-      .filter(
-        (p) =>
-          p.name?.toLowerCase().includes(q) ||
-          p.category?.toLowerCase().includes(q) ||
-          p.description?.toLowerCase().includes(q) ||
-          p.specs?.toLowerCase().includes(q)
-      )
-      .slice(0, 4)
-  }, [products, searchQuery, searchScope])
-
-  const matchedBlogs = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
-    if (!q || searchScope === 'products') return []
-    return (blogs || [])
-      .filter((b) => b.is_published)
-      .filter(
-        (b) =>
-          b.title?.toLowerCase().includes(q) ||
-          b.excerpt?.toLowerCase().includes(q) ||
-          b.keywords?.toLowerCase().includes(q)
-      )
-      .slice(0, 4)
-  }, [blogs, searchQuery, searchScope])
-
-  const handleSearchSubmit = (e) => {
-    e.preventDefault()
-    const trimmed = searchQuery.trim()
-    if (!trimmed) return
-    setSearchOpen(false)
-
-    if (searchScope === 'blog') {
-      navigate(`/blog?q=${encodeURIComponent(trimmed)}`)
-      return
-    }
-    if (searchScope === 'products') {
-      navigate(`/products?q=${encodeURIComponent(trimmed)}`)
-      return
-    }
-    if (matchedProducts.length === 0 && matchedBlogs.length > 0) {
-      navigate(`/blog?q=${encodeURIComponent(trimmed)}`)
-    } else {
-      navigate(`/products?q=${encodeURIComponent(trimmed)}`)
-    }
   }
 
   const scrollDown = () => {
@@ -132,20 +64,18 @@ export default function HeroSlider({ slides = [], contact = {}, products = [], b
   return (
     <section
       className="editorial-hero"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
       <style>{`
         .editorial-hero {
           position: relative;
-          min-height: clamp(600px, 86vh, 780px);
+          min-height: clamp(560px, 82vh, 740px);
           display: flex;
           flex-direction: column;
-          justify-content: space-between;
+          justify-content: flex-end;
           overflow: hidden;
-          background: #07111f;
+          background: transparent;
           color: #ffffff;
           font-family: var(--font-body);
         }
@@ -167,138 +97,31 @@ export default function HeroSlider({ slides = [], contact = {}, products = [], b
         .editorial-overlay {
           position: absolute;
           inset: 0;
-          background:
-            linear-gradient(90deg, rgba(4, 11, 22, 0.78) 0%, rgba(4, 11, 22, 0.45) 52%, rgba(4, 11, 22, 0.25) 100%),
-            linear-gradient(180deg, rgba(4, 11, 22, 0.68) 0%, rgba(4, 11, 22, 0.14) 36%, rgba(4, 11, 22, 0.58) 74%, rgba(4, 11, 22, 0.92) 100%);
-        }
-
-        .editorial-top-bar {
-          position: relative;
-          z-index: 30;
-          padding-top: 26px;
-        }
-
-        .editorial-search-shell {
-          position: relative;
-          max-width: 650px;
-        }
-
-        .editorial-search-form {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          padding: 6px 6px 6px 18px;
-          border-radius: 100px;
-          background: rgba(8, 17, 31, 0.52);
-          backdrop-filter: blur(18px) saturate(160%);
-          -webkit-backdrop-filter: blur(18px) saturate(160%);
-          border: 1px solid rgba(255, 255, 255, 0.22);
-          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
-          transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
-        }
-
-        .editorial-search-form:focus-within {
-          background: rgba(8, 17, 31, 0.76);
-          border-color: rgba(56, 189, 248, 0.8);
-          box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35), 0 0 0 3px rgba(56, 189, 248, 0.18);
-        }
-
-        .editorial-search-input {
-          flex: 1;
-          min-width: 0;
-          background: transparent;
-          border: none;
-          outline: none;
-          color: #ffffff;
-          font-family: var(--font-body);
-          font-weight: 300;
-          font-size: 0.96rem;
-          padding: 8px 4px;
-        }
-
-        .editorial-search-input::placeholder {
-          color: rgba(255, 255, 255, 0.72);
-          font-weight: 300;
-        }
-
-        .editorial-scope-group {
-          display: inline-flex;
-          align-items: center;
-          gap: 2px;
-          padding: 3px;
-          border-radius: 100px;
-          background: rgba(255, 255, 255, 0.1);
-          flex-shrink: 0;
-        }
-
-        .editorial-scope-btn {
-          padding: 5px 11px;
-          border-radius: 100px;
-          font-size: 0.74rem;
-          font-weight: 600;
-          color: rgba(255, 255, 255, 0.75);
-          transition: all 0.2s ease;
-        }
-
-        .editorial-scope-btn.active {
-          background: #ffffff;
-          color: #0f172a;
-        }
-
-        .editorial-search-submit {
-          width: 38px;
-          height: 38px;
-          border-radius: 100px;
-          background: var(--primary);
-          color: #ffffff;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-          transition: transform 0.2s ease, background 0.2s ease;
-        }
-
-        .editorial-search-submit:hover {
-          transform: scale(1.05);
-          background: var(--primary-dark);
-        }
-
-        .editorial-search-dropdown {
-          position: absolute;
-          top: calc(100% + 10px);
-          left: 0;
-          right: 0;
-          background: rgba(10, 20, 36, 0.94);
-          backdrop-filter: blur(20px);
-          -webkit-backdrop-filter: blur(20px);
-          border: 1px solid rgba(255, 255, 255, 0.16);
-          border-radius: 22px;
-          padding: 14px;
-          box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45);
-          max-height: 380px;
-          overflow-y: auto;
-          z-index: 60;
-        }
-
-        .editorial-search-item {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 12px;
-          padding: 10px 12px;
-          border-radius: 12px;
-          color: #ffffff;
-          transition: background 0.2s ease;
-        }
-
-        .editorial-search-item:hover {
-          background: rgba(255, 255, 255, 0.1);
+          background: linear-gradient(
+            180deg,
+            rgba(0, 0, 0, 0.1) 0%,
+            rgba(0, 0, 0, 0.04) 45%,
+            rgba(0, 0, 0, 0.26) 100%
+          );
         }
 
         .editorial-center {
           position: relative;
           z-index: 20;
-          padding: 46px 0 36px;
+          margin-top: auto;
+          margin-bottom: auto;
+          padding: 48px 0 32px;
+        }
+
+        .editorial-glass-card {
+          max-width: 740px;
+          padding: clamp(22px, 3.6vw, 38px);
+          border-radius: 28px;
+          background: rgba(255, 255, 255, 0.1);
+          backdrop-filter: blur(18px) saturate(160%);
+          -webkit-backdrop-filter: blur(18px) saturate(160%);
+          border: 1px solid rgba(255, 255, 255, 0.24);
+          box-shadow: 0 20px 50px rgba(0, 0, 0, 0.18);
         }
 
         .editorial-eyebrow {
@@ -425,11 +248,11 @@ export default function HeroSlider({ slides = [], contact = {}, products = [], b
           color: #ffffff;
         }
 
-        /* Bottom Segmented Slide Strip (Reference Style) */
+        /* Bottom Segmented Slide Strip */
         .editorial-bottom-bar {
           position: relative;
           z-index: 20;
-          padding-bottom: 24px;
+          padding-bottom: 22px;
         }
 
         .editorial-bottom-inner {
@@ -437,6 +260,13 @@ export default function HeroSlider({ slides = [], contact = {}, products = [], b
           align-items: flex-end;
           justify-content: space-between;
           gap: 24px;
+          padding: 14px 20px;
+          border-radius: 22px;
+          background: rgba(255, 255, 255, 0.1);
+          backdrop-filter: blur(16px) saturate(160%);
+          -webkit-backdrop-filter: blur(16px) saturate(160%);
+          border: 1px solid rgba(255, 255, 255, 0.22);
+          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
         }
 
         .editorial-segments {
@@ -481,10 +311,6 @@ export default function HeroSlider({ slides = [], contact = {}, products = [], b
           background: #ffffff;
           width: 0;
           animation: editorial-progress 5s linear forwards;
-        }
-
-        .editorial-segment-fill.paused {
-          animation-play-state: paused;
         }
 
         @keyframes editorial-progress {
@@ -583,44 +409,31 @@ export default function HeroSlider({ slides = [], contact = {}, products = [], b
 
         @media (max-width: 768px) {
           .editorial-hero {
-            min-height: 580px;
+            min-height: 520px;
             height: auto;
           }
 
           .editorial-overlay {
-            background:
-              linear-gradient(180deg, rgba(4, 11, 22, 0.72) 0%, rgba(4, 11, 22, 0.42) 38%, rgba(4, 11, 22, 0.78) 76%, rgba(4, 11, 22, 0.95) 100%);
-          }
-
-          .editorial-top-bar {
-            padding-top: 18px;
-          }
-
-          .editorial-search-form {
-            flex-wrap: wrap;
-            border-radius: 20px;
-            padding: 8px 10px;
-          }
-
-          .editorial-search-input {
-            font-size: 0.9rem;
-            padding: 6px 2px;
-          }
-
-          .editorial-scope-group {
-            order: 3;
-            width: 100%;
-            justify-content: space-between;
-            margin-top: 2px;
-          }
-
-          .editorial-scope-btn {
-            flex: 1;
-            text-align: center;
+            background: linear-gradient(
+              180deg,
+              rgba(0, 0, 0, 0.1) 0%,
+              rgba(0, 0, 0, 0.06) 45%,
+              rgba(0, 0, 0, 0.28) 100%
+            );
           }
 
           .editorial-center {
-            padding: 28px 0 24px;
+            padding: 28px 0 20px;
+          }
+
+          .editorial-glass-card {
+            padding: 20px 18px;
+            border-radius: 22px;
+          }
+
+          .editorial-bottom-inner {
+            padding: 12px 14px;
+            border-radius: 18px;
           }
 
           .editorial-title {
@@ -638,11 +451,7 @@ export default function HeroSlider({ slides = [], contact = {}, products = [], b
           }
 
           .editorial-btn-primary,
-          .editorial-btn-glass {
-            width: 100%;
-            justify-content: center;
-          }
-
+          .editorial-btn-glass,
           .editorial-btn-link {
             width: 100%;
             justify-content: center;
@@ -702,159 +511,10 @@ export default function HeroSlider({ slides = [], contact = {}, products = [], b
         })}
       </div>
 
-      {/* Top Quick Search Bar (Products & Blog) */}
-      <div className="editorial-top-bar">
-        <div className="container">
-          <div ref={searchWrapperRef} className="editorial-search-shell">
-            <form onSubmit={handleSearchSubmit} className="editorial-search-form">
-              <LucideIcon name="Search" size={18} color="rgba(255,255,255,0.85)" style={{ flexShrink: 0 }} />
-              <input
-                type="text"
-                aria-label="Search products or blog guides"
-                placeholder={
-                  searchScope === 'blog'
-                    ? 'Search aquaculture guides & blog tips...'
-                    : searchScope === 'products'
-                      ? 'Search pond liners, blowers, tanks...'
-                      : 'Search products or aquaculture guides...'
-                }
-                value={searchQuery}
-                onFocus={() => setSearchOpen(true)}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value)
-                  setSearchOpen(true)
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') setSearchOpen(false)
-                }}
-                className="editorial-search-input"
-              />
-
-              {searchQuery && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => setSearchQuery('')}
-                  style={{ color: 'rgba(255,255,255,0.7)', padding: 4, display: 'inline-flex', alignItems: 'center' }}
-                >
-                  <LucideIcon name="X" size={15} />
-                </button>
-              )}
-
-              <div className="editorial-scope-group" role="group" aria-label="Search filter">
-                {[
-                  { id: 'all', label: 'All' },
-                  { id: 'products', label: 'Products' },
-                  { id: 'blog', label: 'Blog' },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setSearchScope(opt.id)}
-                    className={`editorial-scope-btn ${searchScope === opt.id ? 'active' : ''}`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-
-              <button type="submit" aria-label="Submit search" className="editorial-search-submit">
-                <LucideIcon name="ArrowRight" size={16} />
-              </button>
-            </form>
-
-            {/* Instant Search Results */}
-            {searchOpen && searchQuery.trim().length > 0 && (
-              <div className="editorial-search-dropdown">
-                {matchedProducts.length === 0 && matchedBlogs.length === 0 ? (
-                  <div style={{ padding: '16px 12px', textAlign: 'center', color: 'rgba(255,255,255,0.7)', fontSize: '0.88rem' }}>
-                    No matching products or articles for &ldquo;{searchQuery}&rdquo;. Press Enter to browse catalog.
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    {matchedProducts.length > 0 && (
-                      <div>
-                        <div style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#38bdf8', padding: '4px 12px 6px' }}>
-                          Products
-                        </div>
-                        {matchedProducts.map((p) => (
-                          <Link
-                            key={p.id}
-                            to={`/product/${slugifyProductName(p.name) || p.id}`}
-                            onClick={() => setSearchOpen(false)}
-                            className="editorial-search-item"
-                          >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                              <div style={{ width: 34, height: 34, borderRadius: 8, background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 }}>
-                                {p.image_url ? (
-                                  <img src={p.image_url} alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                ) : (
-                                  <LucideIcon name="Package" size={16} color="#38bdf8" />
-                                )}
-                              </div>
-                              <div style={{ minWidth: 0 }}>
-                                <div style={{ fontSize: '0.88rem', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                  {p.name}
-                                </div>
-                                <div style={{ fontSize: '0.74rem', color: 'rgba(255,255,255,0.65)', fontWeight: 300 }}>
-                                  {p.category}
-                                </div>
-                              </div>
-                            </div>
-                            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#38bdf8', flexShrink: 0 }}>
-                              {p.price_range}
-                            </span>
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-
-                    {matchedBlogs.length > 0 && (
-                      <div>
-                        <div style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#34d399', padding: '4px 12px 6px' }}>
-                          Blog Articles
-                        </div>
-                        {matchedBlogs.map((b) => (
-                          <Link
-                            key={b.id}
-                            to={`/blog/${b.slug}`}
-                            onClick={() => setSearchOpen(false)}
-                            className="editorial-search-item"
-                          >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                              <div style={{ width: 34, height: 34, borderRadius: 8, background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 }}>
-                                {b.image_url ? (
-                                  <img src={b.image_url} alt={b.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                ) : (
-                                  <LucideIcon name="BookOpen" size={16} color="#34d399" />
-                                )}
-                              </div>
-                              <div style={{ minWidth: 0 }}>
-                                <div style={{ fontSize: '0.88rem', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                  {b.title}
-                                </div>
-                                <div style={{ fontSize: '0.74rem', color: 'rgba(255,255,255,0.65)', fontWeight: 300 }}>
-                                  Knowledge Guide
-                                </div>
-                              </div>
-                            </div>
-                            <LucideIcon name="ArrowUpRight" size={15} color="#34d399" style={{ flexShrink: 0 }} />
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
       {/* Main Editorial Content */}
       <div className="editorial-center">
         <div className="container">
-          <div key={animKey}>
+          <div key={animKey} className="editorial-glass-card">
             <div className="editorial-eyebrow">
               <span className="editorial-eyebrow-line" />
               <span>{slide.subtitle || 'AQUACULTURE SOLUTIONS'}</span>
@@ -924,10 +584,7 @@ export default function HeroSlider({ slides = [], contact = {}, products = [], b
                   >
                     <div className="editorial-segment-track">
                       {isActive && (
-                        <div
-                          key={progressKey}
-                          className={`editorial-segment-fill ${paused || searchOpen ? 'paused' : ''}`}
-                        />
+                        <div key={progressKey} className="editorial-segment-fill" />
                       )}
                     </div>
                     <div className="editorial-segment-label-row">

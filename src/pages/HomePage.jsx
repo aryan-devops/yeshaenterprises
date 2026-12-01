@@ -95,7 +95,7 @@ export default function HomePage({ slides, stats, products, contact, testimonial
         {JSON.stringify(websiteSchema)}
       </script>
       
-      <HeroSlider slides={visibleSlides} contact={contact} products={products} blogs={blogs} />
+      <HeroSlider slides={visibleSlides} contact={contact} />
       
       <div className="reveal" ref={reveal}>
         <div className="container" style={{ padding: '40px 0', borderBottom: '1px solid var(--border)' }}>
