@@ -167,25 +167,57 @@ const DEFAULT_SLIDES = [
   {
     id: 1,
     icon: 'ShieldCheck',
-    headline: "Top HDPE Pond Liner Supplier in India",
-    subtitle: 'Best Quality Since 2022',
-    description: 'We provide high-quality HDPE pond liners for Biofloc fish farming. Strong, safe, and made to last.',
-    gradient: 'linear-gradient(135deg, rgba(10, 37, 64, 0.95), rgba(14, 116, 144, 0.8))',
-    image_url: '/Users/aryanpandey/.gemini/antigravity/brain/c121a28e-08e5-47d5-acb1-3723c86c3fb2/yesha_hero_pond_liner_1774461327429_1774461926798.png',
-    cta_primary: 'See Products',
-    cta_secondary: 'Contact Us',
+    subtitle: 'FEATURED SOLUTIONS • SINCE 2022',
+    headline: 'Fish Farming & Aquaculture Equipment Supplier in India',
+    nav_title: 'HDPE Pond Liners Built for 15+ Years',
+    highlight: 'Virgin UV-stabilized geomembranes',
+    description: 'Stop water seepage with custom-cut 200–500 GSM HDPE pond liners engineered for commercial fish farms, irrigation ponds, and shrimp hatcheries.',
+    image_url: '/assets/hero-pond-liner.jpg',
+    cta_primary: 'Explore Catalog',
+    cta_link: '/products',
+    cta_secondary: 'Direct Inquiry',
     is_visible: true,
   },
   {
     id: 2,
     icon: 'Activity',
-    headline: 'Complete Biofloc Fish Farming Setup',
-    subtitle: 'Best Air Pumps and Water Tanks',
-    description: 'We sell the best ring blowers, round fish tanks, and power backups to help your fish grow faster.',
-    gradient: 'linear-gradient(135deg, rgba(6, 95, 70, 0.95), rgba(5, 150, 105, 0.8))',
-    image_url: '/Users/aryanpandey/.gemini/antigravity/brain/c121a28e-08e5-47d5-acb1-3723c86c3fb2/yesha_hero_aeration_1774461334185_1774461944246.png',
-    cta_primary: 'View Details',
-    cta_secondary: 'Get Help',
+    subtitle: 'MODERN BIOFLOC INFRASTRUCTURE',
+    headline: 'Complete Biofloc Fish Farming & Tank Systems',
+    nav_title: 'Circular Biofloc Tanks & Turnkey Setups',
+    highlight: 'High-density circular tanks',
+    description: 'From heavy-duty GI mesh tarpaulin tanks to regenerative ring blowers and manifold aeration layouts—everything to launch or scale your farm.',
+    image_url: '/assets/hero-biofloc.jpg',
+    cta_primary: 'View Biofloc Tanks',
+    cta_link: '/products',
+    cta_secondary: 'Get Setup Quote',
+    is_visible: true,
+  },
+  {
+    id: 3,
+    icon: 'Waves',
+    subtitle: 'COMMERCIAL AQUACULTURE HUB',
+    headline: 'High-Output Aeration, Blowers & Farm Power',
+    nav_title: 'Ring Blowers, Aerators & Power Backup',
+    highlight: '24/7 continuous oxygenation',
+    description: 'Keep dissolved oxygen optimal across deep ponds and biofloc tanks with energy-efficient ring blowers, jet aerators, and diesel generators.',
+    image_url: '/assets/hero-aquaculture-aerial.jpg',
+    cta_primary: 'Browse Equipment',
+    cta_link: '/products',
+    cta_secondary: 'Talk to Experts',
+    is_visible: true,
+  },
+  {
+    id: 4,
+    icon: 'BookOpen',
+    subtitle: 'EXPERT INSTALLATION & GUIDES',
+    headline: 'Custom Pond Liner Sizing & Pan-India Dispatch',
+    nav_title: 'Pond Liner Sizing Guide & Custom Orders',
+    highlight: 'Factory-direct Raipur dispatch',
+    description: 'Learn pond liner sizing, biofloc economics, and PMMSY subsidy tips in our Knowledge Hub—or request custom dimensions cut to order.',
+    image_url: '/assets/hero-liner-install.jpg',
+    cta_primary: 'Read Guides',
+    cta_link: '/blog',
+    cta_secondary: 'WhatsApp Us',
     is_visible: true,
   },
 ]
@@ -273,7 +305,8 @@ export default function App() {
       ])
 
       if (prodData && prodData.length > 0) setProducts(prodData)
-      if (slideData && slideData.length > 0) setSlides(slideData)
+      const useCustomSlides = settingsData?.find(s => s.key === 'hero_slides_custom')?.value === true
+      if (useCustomSlides && slideData && slideData.length > 0) setSlides(slideData)
       if (testimonialData && testimonialData.length > 0) setTestimonials(testimonialData)
       if (enquiryData) setEnquiries(enquiryData)
       if (blogData && blogData.length > 0) {

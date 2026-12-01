@@ -1058,6 +1058,9 @@ function SliderManager({ slides, refreshData }) {
       
       const { error } = await supabase.from('hero_slides').upsert(payload)
       if (error) throw error
+      await supabase
+        .from('site_settings')
+        .upsert({ key: 'hero_slides_custom', value: true }, { onConflict: 'key' })
       await refreshData()
       setModal(null)
     } catch (err) {

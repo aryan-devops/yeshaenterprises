@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import React, { useState, useMemo, useEffect } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import SEO from '../components/SEO'
 import PageHero from '../components/PageHero'
 import LucideIcon from '../components/LucideIcon'
@@ -9,7 +9,13 @@ import useTranslatedBlogCards from '../hooks/useTranslatedBlogCards'
 import { resolveTaggedProducts } from '../utils/productTags'
 
 export default function BlogPage({ blogs, products = [], contact = {}, blogProductTags = {} }) {
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '')
+
+  useEffect(() => {
+    const q = searchParams.get('q') || ''
+    Promise.resolve().then(() => setSearchQuery(q))
+  }, [searchParams])
 
   const publishedBlogs = useMemo(() => blogs.filter(b => b.is_published), [blogs])
 
@@ -91,7 +97,12 @@ export default function BlogPage({ blogs, products = [], contact = {}, blogProdu
                 type="text" 
                 placeholder="Search guides, tips, or keywords..." 
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setSearchQuery(val)
+                  if (val) setSearchParams({ q: val })
+                  else setSearchParams({})
+                }}
                 style={{ 
                   width: '100%', padding: '18px 20px 18px 56px', borderRadius: 100, 
                   border: '1px solid var(--border)', background: 'var(--surface)',
