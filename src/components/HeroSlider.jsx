@@ -70,12 +70,12 @@ export default function HeroSlider({ slides = [], contact = {} }) {
       <style>{`
         .editorial-hero {
           position: relative;
-          min-height: clamp(560px, 82vh, 740px);
+          min-height: clamp(640px, 92vh, 840px);
           display: flex;
           flex-direction: column;
           justify-content: flex-end;
           overflow: hidden;
-          background: transparent;
+          background: #07111f;
           color: #ffffff;
           font-family: var(--font-body);
         }
@@ -97,12 +97,9 @@ export default function HeroSlider({ slides = [], contact = {} }) {
         .editorial-overlay {
           position: absolute;
           inset: 0;
-          background: linear-gradient(
-            180deg,
-            rgba(0, 0, 0, 0.1) 0%,
-            rgba(0, 0, 0, 0.04) 45%,
-            rgba(0, 0, 0, 0.26) 100%
-          );
+          background:
+            linear-gradient(90deg, rgba(4, 11, 22, 0.78) 0%, rgba(4, 11, 22, 0.45) 52%, rgba(4, 11, 22, 0.22) 100%),
+            linear-gradient(180deg, rgba(4, 11, 22, 0.56) 0%, rgba(4, 11, 22, 0.16) 36%, rgba(4, 11, 22, 0.62) 74%, rgba(4, 11, 22, 0.92) 100%);
         }
 
         .editorial-center {
@@ -110,18 +107,7 @@ export default function HeroSlider({ slides = [], contact = {} }) {
           z-index: 20;
           margin-top: auto;
           margin-bottom: auto;
-          padding: 48px 0 32px;
-        }
-
-        .editorial-glass-card {
-          max-width: 740px;
-          padding: clamp(22px, 3.6vw, 38px);
-          border-radius: 28px;
-          background: rgba(255, 255, 255, 0.1);
-          backdrop-filter: blur(18px) saturate(160%);
-          -webkit-backdrop-filter: blur(18px) saturate(160%);
-          border: 1px solid rgba(255, 255, 255, 0.24);
-          box-shadow: 0 20px 50px rgba(0, 0, 0, 0.18);
+          padding: calc(var(--navbar-height) + 34px) 0 40px;
         }
 
         .editorial-eyebrow {
@@ -252,7 +238,7 @@ export default function HeroSlider({ slides = [], contact = {} }) {
         .editorial-bottom-bar {
           position: relative;
           z-index: 20;
-          padding-bottom: 22px;
+          padding-bottom: 24px;
         }
 
         .editorial-bottom-inner {
@@ -260,13 +246,6 @@ export default function HeroSlider({ slides = [], contact = {} }) {
           align-items: flex-end;
           justify-content: space-between;
           gap: 24px;
-          padding: 14px 20px;
-          border-radius: 22px;
-          background: rgba(255, 255, 255, 0.1);
-          backdrop-filter: blur(16px) saturate(160%);
-          -webkit-backdrop-filter: blur(16px) saturate(160%);
-          border: 1px solid rgba(255, 255, 255, 0.22);
-          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
         }
 
         .editorial-segments {
@@ -409,31 +388,17 @@ export default function HeroSlider({ slides = [], contact = {} }) {
 
         @media (max-width: 768px) {
           .editorial-hero {
-            min-height: 520px;
+            min-height: 580px;
             height: auto;
           }
 
           .editorial-overlay {
-            background: linear-gradient(
-              180deg,
-              rgba(0, 0, 0, 0.1) 0%,
-              rgba(0, 0, 0, 0.06) 45%,
-              rgba(0, 0, 0, 0.28) 100%
-            );
+            background:
+              linear-gradient(180deg, rgba(4, 11, 22, 0.62) 0%, rgba(4, 11, 22, 0.4) 38%, rgba(4, 11, 22, 0.78) 76%, rgba(4, 11, 22, 0.95) 100%);
           }
 
           .editorial-center {
-            padding: 28px 0 20px;
-          }
-
-          .editorial-glass-card {
-            padding: 20px 18px;
-            border-radius: 22px;
-          }
-
-          .editorial-bottom-inner {
-            padding: 12px 14px;
-            border-radius: 18px;
+            padding: calc(var(--navbar-height) + 22px) 0 28px;
           }
 
           .editorial-title {
@@ -514,7 +479,7 @@ export default function HeroSlider({ slides = [], contact = {} }) {
       {/* Main Editorial Content */}
       <div className="editorial-center">
         <div className="container">
-          <div key={animKey} className="editorial-glass-card">
+          <div key={animKey}>
             <div className="editorial-eyebrow">
               <span className="editorial-eyebrow-line" />
               <span>{slide.subtitle || 'AQUACULTURE SOLUTIONS'}</span>

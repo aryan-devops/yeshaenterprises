@@ -5,7 +5,7 @@ import logoLight from '../assets/main-logo.svg'
 import logoDark from '../assets/main-logo-dark.svg'
 import brochurePdf from '../assets/yesha-enterprises.pdf'
 
-export default function Navbar({ darkMode, toggleDarkMode, onAdminClick }) {
+export default function Navbar({ darkMode, isHome = false }) {
   const [scrolled, setScrolled] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -15,7 +15,8 @@ export default function Navbar({ darkMode, toggleDarkMode, onAdminClick }) {
     const handleScroll = () => {
       setScrolled(window.scrollY > 20)
     }
-    window.addEventListener('scroll', handleScroll)
+    handleScroll()
+    window.addEventListener('scroll', handleScroll, { passive: true })
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
 
@@ -28,13 +29,7 @@ export default function Navbar({ darkMode, toggleDarkMode, onAdminClick }) {
     }
   }
 
-  useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 20)
-    }
-    window.addEventListener('scroll', handleScroll)
-    return () => window.removeEventListener('scroll', handleScroll)
-  }, [])
+  const isHeroTransparent = isHome && !scrolled
 
   const navLinks = [
     { label: 'Home', to: '/', icon: 'Home' },
@@ -54,18 +49,53 @@ export default function Navbar({ darkMode, toggleDarkMode, onAdminClick }) {
           right: 0;
           z-index: 1000;
           height: var(--navbar-height);
+          background: var(--glass-bg);
+          backdrop-filter: blur(18px) saturate(180%);
+          -webkit-backdrop-filter: blur(18px) saturate(180%);
+          border-bottom: 1px solid var(--glass-border);
           transition: transform 0.4s cubic-bezier(0.23, 1, 0.32, 1), 
-                      background-color 0.4s ease,
-                      box-shadow 0.4s ease;
-          border-bottom: 1px solid transparent;
+                      background-color 0.35s ease,
+                      border-color 0.35s ease,
+                      box-shadow 0.35s ease;
           will-change: transform, background-color;
+        }
+
+        .navbar-hero-transparent {
+          background: rgba(8, 17, 31, 0.16);
+          backdrop-filter: blur(14px) saturate(150%);
+          -webkit-backdrop-filter: blur(14px) saturate(150%);
+          border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+          box-shadow: none;
         }
 
         .navbar-scrolled {
           background: var(--glass-bg);
-          backdrop-filter: blur(12px) saturate(180%);
+          backdrop-filter: blur(20px) saturate(180%);
+          -webkit-backdrop-filter: blur(20px) saturate(180%);
           border-bottom: 1px solid var(--glass-border);
           box-shadow: var(--shadow);
+        }
+
+        .navbar-search-input::placeholder {
+          color: var(--text-muted);
+        }
+
+        .navbar-hero-transparent .navbar-search-input::placeholder {
+          color: rgba(255, 255, 255, 0.72);
+        }
+
+        .navbar-hero-transparent .nav-link {
+          color: rgba(255, 255, 255, 0.9);
+        }
+
+        .navbar-hero-transparent .nav-link:hover,
+        .navbar-hero-transparent .nav-link.active {
+          color: #ffffff;
+          background: rgba(255, 255, 255, 0.16);
+        }
+
+        .navbar-hero-transparent .nav-link.active::after {
+          background: #ffffff;
         }
 
         .nav-link {
@@ -109,8 +139,10 @@ export default function Navbar({ darkMode, toggleDarkMode, onAdminClick }) {
           top: var(--navbar-height);
           left: 0;
           right: 0;
-          background: var(--surface);
-          border-bottom: 1px solid var(--border);
+          background: var(--glass-bg);
+          backdrop-filter: blur(22px) saturate(180%);
+          -webkit-backdrop-filter: blur(22px) saturate(180%);
+          border-bottom: 1px solid var(--glass-border);
           padding: 24px;
           display: flex;
           flex-direction: column;
@@ -193,7 +225,7 @@ export default function Navbar({ darkMode, toggleDarkMode, onAdminClick }) {
         }
       `}</style>
 
-      <nav className={`navbar ${scrolled ? 'navbar-scrolled' : ''}`}>
+      <nav className={`navbar ${isHeroTransparent ? 'navbar-hero-transparent' : ''} ${scrolled ? 'navbar-scrolled' : ''}`}>
         <div
           className="container"
           style={{
@@ -213,7 +245,7 @@ export default function Navbar({ darkMode, toggleDarkMode, onAdminClick }) {
             }}
           >
             <img
-              src={darkMode ? logoDark : logoLight}
+              src={darkMode || isHeroTransparent ? logoDark : logoLight}
               alt="Yesha Enterprises Logo"
               style={{ height: 'var(--logo-height)', width: 'auto', objectFit: 'contain' }}
             />
@@ -226,27 +258,36 @@ export default function Navbar({ darkMode, toggleDarkMode, onAdminClick }) {
           >
             {/* SEARCH FORM */}
             <form onSubmit={handleSearch} style={{ position: 'relative' }}>
-              <LucideIcon name="Search" size={16} color="var(--text-muted)" style={{ position: 'absolute', left: 16, top: '50%', transform: 'translateY(-50%)' }} />
+              <LucideIcon
+                name="Search"
+                size={16}
+                color={isHeroTransparent ? 'rgba(255,255,255,0.78)' : 'var(--text-muted)'}
+                style={{ position: 'absolute', left: 16, top: '50%', transform: 'translateY(-50%)' }}
+              />
               <input
                 type="text"
                 placeholder="Search..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
+                className="navbar-search-input"
                 style={{
                   width: 200, padding: '10px 16px 10px 42px', borderRadius: 100,
-                  border: '1px solid var(--border)', background: 'var(--surface-hover)',
-                  fontSize: '0.9rem', color: 'var(--text-primary)', outline: 'none',
+                  border: isHeroTransparent ? '1px solid rgba(255, 255, 255, 0.25)' : '1px solid var(--border)',
+                  background: isHeroTransparent ? 'rgba(255, 255, 255, 0.12)' : 'var(--surface-hover)',
+                  fontSize: '0.9rem',
+                  color: isHeroTransparent ? '#ffffff' : 'var(--text-primary)',
+                  outline: 'none',
                   transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
                 }}
                 onFocus={e => {
-                  e.target.style.borderColor = 'var(--primary)';
-                  e.target.style.background = 'var(--surface)';
+                  e.target.style.borderColor = isHeroTransparent ? 'rgba(255,255,255,0.65)' : 'var(--primary)';
+                  e.target.style.background = isHeroTransparent ? 'rgba(255,255,255,0.2)' : 'var(--surface)';
                   e.target.style.boxShadow = '0 0 0 3px rgba(var(--primary-rgb), 0.15)';
                   e.target.style.width = '260px';
                 }}
                 onBlur={e => {
-                  e.target.style.borderColor = 'var(--border)';
-                  e.target.style.background = 'var(--surface-hover)';
+                  e.target.style.borderColor = isHeroTransparent ? 'rgba(255, 255, 255, 0.25)' : 'var(--border)';
+                  e.target.style.background = isHeroTransparent ? 'rgba(255, 255, 255, 0.12)' : 'var(--surface-hover)';
                   e.target.style.boxShadow = 'none';
                   e.target.style.width = '200px';
                 }}
@@ -260,7 +301,8 @@ export default function Navbar({ darkMode, toggleDarkMode, onAdminClick }) {
                 gap: 4,
                 padding: '6px',
                 borderRadius: '18px',
-                border: '1px solid var(--glass-border)',
+                background: isHeroTransparent ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
+                border: isHeroTransparent ? '1px solid rgba(255, 255, 255, 0.16)' : '1px solid var(--glass-border)',
               }}
             >
               {navLinks.map((link) => (
@@ -302,11 +344,12 @@ export default function Navbar({ darkMode, toggleDarkMode, onAdminClick }) {
               width: 44,
               height: 44,
               borderRadius: 12,
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
+              background: isHeroTransparent ? 'rgba(255, 255, 255, 0.14)' : 'var(--surface)',
+              border: isHeroTransparent ? '1px solid rgba(255, 255, 255, 0.28)' : '1px solid var(--border)',
+              backdropFilter: 'blur(12px)',
               alignItems: 'center',
               justifyContent: 'center',
-              color: 'var(--text-primary)'
+              color: isHeroTransparent ? '#ffffff' : 'var(--text-primary)'
             }}
             onClick={() => setMenuOpen(!menuOpen)}
           >
