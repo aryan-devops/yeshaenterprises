@@ -388,55 +388,83 @@ export default function HeroSlider({ slides = [], contact = {} }) {
 
         @media (max-width: 768px) {
           .editorial-hero {
-            min-height: 580px;
+            min-height: 620px;
             height: auto;
           }
 
           .editorial-overlay {
             background:
-              linear-gradient(180deg, rgba(4, 11, 22, 0.62) 0%, rgba(4, 11, 22, 0.4) 38%, rgba(4, 11, 22, 0.78) 76%, rgba(4, 11, 22, 0.95) 100%);
+              linear-gradient(180deg, rgba(4, 11, 22, 0.52) 0%, rgba(4, 11, 22, 0.34) 42%, rgba(4, 11, 22, 0.72) 78%, rgba(4, 11, 22, 0.92) 100%);
           }
 
           .editorial-center {
-            padding: calc(var(--navbar-height) + 22px) 0 28px;
+            padding: calc(var(--navbar-height) + 44px) 0 32px;
           }
 
-          .editorial-title {
-            font-size: clamp(1.75rem, 7.5vw, 2.4rem);
+          .editorial-eyebrow {
+            font-size: 0.7rem;
+            letter-spacing: 0.14em;
             margin-bottom: 12px;
           }
 
+          .editorial-title {
+            font-size: clamp(1.65rem, 6.8vw, 2.2rem);
+            line-height: 1.12;
+            margin-bottom: 14px;
+          }
+
           .editorial-desc {
-            font-size: 0.94rem;
-            margin-bottom: 20px;
+            font-size: 0.9rem;
+            line-height: 1.55;
+            margin-bottom: 24px;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
           }
 
           .editorial-cta-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
             gap: 10px;
           }
 
           .editorial-btn-primary,
-          .editorial-btn-glass,
-          .editorial-btn-link {
+          .editorial-btn-glass {
             width: 100%;
             justify-content: center;
+            padding: 12px 14px;
+            font-size: 0.84rem;
+            white-space: nowrap;
           }
 
-          .editorial-segments {
-            display: flex;
-            overflow-x: auto;
-            gap: 14px;
-            padding-bottom: 4px;
-            scrollbar-width: none;
-          }
-
-          .editorial-segments::-webkit-scrollbar {
+          .editorial-btn-link {
             display: none;
           }
 
-          .editorial-segment-btn {
-            flex: 0 0 155px;
+          .editorial-bottom-bar {
+            padding-bottom: 20px;
+          }
+
+          .editorial-segments {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
             gap: 10px;
+            overflow: visible;
+            padding-bottom: 0;
+          }
+
+          .editorial-segment-btn {
+            align-items: center;
+            gap: 10px;
+          }
+
+          .editorial-segment-label-row {
+            justify-content: center;
+          }
+
+          .editorial-segment-text {
+            display: none;
           }
 
           .editorial-scroll-cue {
