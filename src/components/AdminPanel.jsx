@@ -23,34 +23,46 @@ async function callGroqAi({ systemPrompt, userPrompt, jsonMode = false, temperat
     ],
     temperature,
   }
-  if (jsonMode) {
-    body.response_format = { type: 'json_object' }
+  const doFetch = async (useJsonMode) => {
+    const reqBody = { ...body }
+    if (useJsonMode) {
+      reqBody.response_format = { type: 'json_object' }
+    }
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${_k}`,
+      },
+      body: JSON.stringify(reqBody),
+    })
+    return response.json()
   }
 
-  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${_k}`,
-    },
-    body: JSON.stringify(body),
-  })
-
-  const data = await response.json()
+  let data = await doFetch(jsonMode)
+  if (data.error && jsonMode && /Failed to generate JSON/i.test(data.error.message)) {
+    data = await doFetch(false)
+  }
   if (data.error) throw new Error(data.error.message)
-  return data.choices[0].message.content
+
+  let content = data.choices[0].message.content
+  if (jsonMode) {
+    content = content.replace(/^```(?:json)?\s*\n?/i, '').replace(/\n?```\s*$/i, '').trim()
+  }
+  return content
 }
 
 // ---------------------- Password Gate ----------------------
 function LoginGate({ onLogin }) {
   const [pw, setPw] = useState('')
+  const [rememberMe, setRememberMe] = useState(true)
   const [error, setError] = useState('')
   const [shake, setShake] = useState(false)
 
   const handleSubmit = (e) => {
     e.preventDefault()
     if (pw === ADMIN_PASSWORD) {
-      onLogin()
+      onLogin(rememberMe)
     } else {
       setError('Invalid Access Key')
       setShake(true)
@@ -103,6 +115,16 @@ function LoginGate({ onLogin }) {
           </div>
 
           {error && <p style={{ color: '#ef4444', fontSize: '0.85rem', fontWeight: 600 }}>{error}</p>}
+
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: '0.9rem', color: 'var(--text-secondary)', userSelect: 'none' }}>
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={e => setRememberMe(e.target.checked)}
+              style={{ width: 16, height: 16, accentColor: 'var(--primary)', cursor: 'pointer' }}
+            />
+            Remember me
+          </label>
 
           <button 
             type="submit" 
@@ -302,15 +324,59 @@ function CustomWysiwyg({ value, onChange }) {
 }
 
 // ---------------------- Common Utils ----------------------
+async function compressImage(file, maxDim = 1600, quality = 0.88) {
+  if (!file || !file.type.startsWith('image/') || file.type === 'image/svg+xml' || file.type === 'image/gif') {
+    return file
+  }
+  return new Promise((resolve) => {
+    const img = new Image()
+    const url = URL.createObjectURL(file)
+    img.onload = () => {
+      URL.revokeObjectURL(url)
+      let { width, height } = img
+      if (width > maxDim || height > maxDim) {
+        if (width >= height) {
+          height = Math.round((height * maxDim) / width)
+          width = maxDim
+        } else {
+          width = Math.round((width * maxDim) / height)
+          height = maxDim
+        }
+      }
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      const ctx = canvas.getContext('2d')
+      ctx.imageSmoothingEnabled = true
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(img, 0, 0, width, height)
+      canvas.toBlob((blob) => {
+        if (!blob || blob.size >= file.size) {
+          resolve(file)
+        } else {
+          const baseName = file.name.replace(/\.[^/.]+$/, '')
+          resolve(new File([blob], `${baseName}.webp`, { type: 'image/webp' }))
+        }
+      }, 'image/webp', quality)
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      resolve(file)
+    }
+    img.src = url
+  })
+}
+
 async function uploadImage(file) {
   if (!file) return null
-  const fileExt = file.name.split('.').pop()
+  const compressed = await compressImage(file)
+  const fileExt = compressed.name.split('.').pop()
   const fileName = `${Math.random()}.${fileExt}`
   const filePath = `uploads/${fileName}`
 
   const { error: uploadError } = await supabase.storage
     .from('images')
-    .upload(filePath, file)
+    .upload(filePath, compressed)
 
   if (uploadError) throw uploadError
 

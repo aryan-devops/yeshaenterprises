@@ -279,7 +279,7 @@ export default function App() {
   const [blogs, setBlogs] = useState(DEFAULT_BLOGS)
   const [blogProductTags, setBlogProductTags] = useState({})
   const [productHighlights, setProductHighlights] = useState({})
-  const [adminLoggedIn, setAdminLoggedIn] = useState(false)
+  const [adminLoggedIn, setAdminLoggedIn] = useState(() => localStorage.getItem('yesha_admin_remember') === 'true')
   const [showAdmin, setShowAdmin] = useState(false)
   const [loading, setLoading] = useState(true)
 
@@ -351,7 +351,10 @@ export default function App() {
   }, [darkMode])
 
   const toggleDarkMode = useCallback(() => setDarkMode(d => !d), [])
-  const handleAdminLogin = useCallback(() => setAdminLoggedIn(true), [])
+  const handleAdminLogin = useCallback((remember) => {
+    if (remember) localStorage.setItem('yesha_admin_remember', 'true')
+    setAdminLoggedIn(true)
+  }, [])
   const handleAdminLogout = useCallback(() => setAdminLoggedIn(false), [])
 
   const sharedProps = { 
