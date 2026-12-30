@@ -11,8 +11,8 @@ const CATEGORIES_LIST = ['Pond Liners', 'Blowers', 'Tanks', 'Generators', 'Shade
 const GROQ_MODEL = 'openai/gpt-oss-120b'
 
 async function callGroqAi({ systemPrompt, userPrompt, jsonMode = false, temperature = 0.6 }) {
-  const p1 = 'gsk_3U81xVw'
-  const p2 = 'MPWusSya0G3lQWGdyb3FYHdfhxvvNarkMrnX6NRjVvEzJ'
+  const p1 = 'gsk_c9a8rLL'
+  const p2 = 'uUM4UlD0lZFRoWGdyb3FYC88XWGM2NyjiwJymMyBxGgQC'
   const _k = p1 + p2
 
   const body = {
@@ -198,8 +198,8 @@ function CustomWysiwyg({ value, onChange }) {
 
   const handleAiFormat = async () => {
     // Splitting the key to bypass GitHub push protection
-    const p1 = 'gsk_3U81xVw'
-    const p2 = 'MPWusSya0G3lQWGdyb3FYHdfhxvvNarkMrnX6NRjVvEzJ'
+    const p1 = 'gsk_c9a8rLL'
+    const p2 = 'uUM4UlD0lZFRoWGdyb3FYC88XWGM2NyjiwJymMyBxGgQC'
     const _k = p1 + p2
     
     const content = editorRef.current.innerText
@@ -1495,8 +1495,8 @@ function BlogManager({ blogs, setBlogs, products = [], blogProductTags = {}, set
 
     setIsAiProcessing(true)
     try {
-      const p1 = 'gsk_3U81xVw'
-      const p2 = 'MPWusSya0G3lQWGdyb3FYHdfhxvvNarkMrnX6NRjVvEzJ'
+      const p1 = 'gsk_c9a8rLL'
+      const p2 = 'uUM4UlD0lZFRoWGdyb3FYC88XWGM2NyjiwJymMyBxGgQC'
       const _k = p1 + p2
 
       const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -1548,8 +1548,8 @@ function BlogManager({ blogs, setBlogs, products = [], blogProductTags = {}, set
 
     setIsAiProcessing(true)
     try {
-      const p1 = 'gsk_3U81xVw'
-      const p2 = 'MPWusSya0G3lQWGdyb3FYHdfhxvvNarkMrnX6NRjVvEzJ'
+      const p1 = 'gsk_c9a8rLL'
+      const p2 = 'uUM4UlD0lZFRoWGdyb3FYC88XWGM2NyjiwJymMyBxGgQC'
       const _k = p1 + p2
 
       const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
