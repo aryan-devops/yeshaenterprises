@@ -230,7 +230,7 @@ const DEFAULT_STATS = [
 
 const DEFAULT_CONTACT = {
   phone: '+91 99772 28924, 9770403382',
-  email: 'yeshaenterprises01@gmail.com',
+  email: 'info@yeshaenterprises.com',
   address: 'Office No. 71 Govind Sarang Parisar, New Rajendra Nagar Raipur, Chhattisgarh, India — 492001',
   instagram: 'https://www.instagram.com/yeshaenterprises01',
   facebook: 'https://www.facebook.com/yeshaenterpises01/',

@@ -12,7 +12,7 @@ export default function ContactPage({ contact }) {
       "@type": "LocalBusiness",
       "name": "Yesha Enterprises",
       "telephone": "+91 99772 28924",
-      "email": "yeshaenterprises01@gmail.com",
+      "email": "info@yeshaenterprises.com",
       "address": {
         "@type": "PostalAddress",
         "streetAddress": "Office No. 71 Govind Sarang Parisar, New Rajendra Nagar",

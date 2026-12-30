@@ -296,7 +296,7 @@ export default function HomePage({ slides, stats, products, contact, testimonial
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--text-primary)', fontWeight: 600 }}>
                     <LucideIcon name="Mail" size={18} color="var(--primary)" />
-                    <span>yeshaenterprises01@gmail.com</span>
+                    <span>info@yeshaenterprises.com</span>
                   </div>
                 </div>
               </div>
